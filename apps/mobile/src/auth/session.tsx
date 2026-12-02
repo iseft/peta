@@ -12,7 +12,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -20,6 +19,7 @@ import {
 import { api, setSessionExpiredHandler } from '@/api/client';
 import { authClient } from '@/auth/auth-client';
 import {
+  createRecoveryKey,
   createVault,
   derivePasswordKeys,
   KDF_VERSION,
@@ -41,10 +41,14 @@ interface Session {
   email: string | null;
   dataKey: Uint8Array | null;
   signIn(email: string, password: string): Promise<void>;
-  // Resolves with the Recovery Key to show; the session unlocks when the user
-  // confirms they saved it.
-  register(email: string, password: string, inviteCode: string): Promise<string>;
-  confirmRecoveryKeySaved(): void;
+  register(email: string, password: string, inviteCode: string): Promise<void>;
+  // True until the user confirms they saved their Recovery Key, even across
+  // restarts: if the app closes on that screen, they are asked for a new one.
+  recoveryKeyPending: boolean;
+  // The Recovery Key to show, held in memory only until confirmed.
+  newRecoveryKey: string | null;
+  replaceRecoveryKey(password: string): Promise<void>;
+  confirmRecoveryKeySaved(): Promise<void>;
   recover(email: string, recoveryKey: string, newPassword: string): Promise<void>;
   unlock(password: string): Promise<void>;
   unlockWithBiometrics(): Promise<boolean>;
@@ -58,6 +62,9 @@ export class SessionError extends Error {}
 const EMAIL_KEY = 'peta_email';
 // The Data Key, readable only after a fingerprint or the device PIN.
 const DATA_KEY = 'peta_data_key';
+// The email whose Recovery Key has not been confirmed as saved. Kept across
+// sign-out, so signing in again still asks.
+const RECOVERY_PENDING_KEY = 'peta_recovery_key_pending';
 const BIOMETRIC_OPTIONS: SecureStore.SecureStoreOptions = {
   requireAuthentication: true,
   authenticationPrompt: 'Unlock Peta',
@@ -101,12 +108,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [email, setEmail] = useState<string | null>(null);
   const [dataKey, setDataKey] = useState<Uint8Array | null>(null);
-  const pendingDataKey = useRef<Uint8Array | null>(null);
+  const [recoveryPendingFor, setRecoveryPendingFor] = useState<string | null>(null);
+  const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
 
   const clearLocal = useCallback(async () => {
     await forgetLocalData();
     queryClient.clear();
-    pendingDataKey.current = null;
+    setNewRecoveryKey(null);
     setDataKey(null);
     setEmail(null);
     setStatus('signedOut');
@@ -137,8 +145,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void (async () => {
       await ready();
       const storedEmail = await SecureStore.getItemAsync(EMAIL_KEY);
+      setRecoveryPendingFor(await SecureStore.getItemAsync(RECOVERY_PENDING_KEY));
       const session = await authClient.getSession().catch(() => null);
-      if (!session?.data || !storedEmail) {
+      // Only a definite "no session" signs out. Without a network the answer
+      // is unknown, so the app stays signed in and shows a retry instead.
+      const unreachable = !session || (!!session.error && session.error.status !== 401);
+      if (!storedEmail || (!unreachable && !session?.data)) {
         await clearLocal();
         return;
       }
@@ -178,17 +190,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         };
         await api('/account/register', null, { method: 'POST', body, signedIn: false });
         await signInWithAuthHash(userEmail, vault.authHash);
-        await SecureStore.setItemAsync(EMAIL_KEY, userEmail);
-        setEmail(userEmail);
-        pendingDataKey.current = vault.dataKey;
-        return vault.recoveryKey;
+        await SecureStore.setItemAsync(RECOVERY_PENDING_KEY, userEmail);
+        setRecoveryPendingFor(userEmail);
+        setNewRecoveryKey(vault.recoveryKey);
+        await finishUnlock(userEmail, vault.dataKey);
       },
 
-      confirmRecoveryKeySaved() {
-        const key = pendingDataKey.current;
-        if (!key || !email) return;
-        pendingDataKey.current = null;
-        void finishUnlock(email, key);
+      recoveryKeyPending: !!email && recoveryPendingFor === email,
+      newRecoveryKey,
+
+      async replaceRecoveryKey(password) {
+        if (!email || !dataKey) throw new SessionError('Unlock first');
+        await yieldToUi();
+        const { authHash } = derivePasswordKeys(password, email);
+        const fresh = createRecoveryKey(dataKey);
+        await api('/account/recovery-key', null, {
+          method: 'POST',
+          body: {
+            authHash,
+            recoveryWrappedDataKey: fresh.recoveryWrappedDataKey,
+            recoveryProof: fresh.recoveryProof,
+          },
+          expireSessionOn401: false,
+        });
+        await SecureStore.setItemAsync(RECOVERY_PENDING_KEY, email);
+        setRecoveryPendingFor(email);
+        setNewRecoveryKey(fresh.recoveryKey);
+      },
+
+      async confirmRecoveryKeySaved() {
+        await SecureStore.deleteItemAsync(RECOVERY_PENDING_KEY);
+        setRecoveryPendingFor(null);
+        setNewRecoveryKey(null);
       },
 
       async recover(rawEmail, recoveryKey, newPassword) {
@@ -260,7 +293,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await clearLocal();
       },
     }),
-    [status, email, dataKey, finishUnlock, unlockWithBiometrics, clearLocal],
+    [status, email, dataKey, recoveryPendingFor, newRecoveryKey, finishUnlock, unlockWithBiometrics, clearLocal],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

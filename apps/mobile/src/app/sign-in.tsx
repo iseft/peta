@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
@@ -16,7 +15,7 @@ type Mode = 'sign-in' | 'sign-up' | 'recover';
 
 // Email + password. The password never leaves the phone: the app derives a
 // key from it, so nobody (the server included) can reset it. Only the
-// Recovery Key shown at sign-up can (ADR 0004).
+// Recovery Key can (ADR 0004), shown right after sign-up (app/recovery-key).
 export default function SignInScreen() {
   const session = useSession();
   const [mode, setMode] = useState<Mode>('sign-in');
@@ -25,48 +24,10 @@ export default function SignInScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [recoveryKey, setRecoveryKey] = useState('');
-  const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   if (session.status === 'unlocked' || session.status === 'locked') return <Redirect href="/" />;
-
-  if (newRecoveryKey) {
-    return (
-      <Screen
-        scroll
-        footer={
-          <Button
-            label="I saved it, continue"
-            disabled={!saved}
-            onPress={() => session.confirmRecoveryKeySaved()}
-          />
-        }>
-        <ThemedText type="subtitle">Your Recovery Key</ThemedText>
-        <ThemedText>
-          Your data is encrypted with your password, and nobody can reset it for you. If you forget
-          the password, this key is the only way back in. Without either, your data is gone.
-        </ThemedText>
-        <ThemedText selectable style={styles.recoveryKey}>
-          {newRecoveryKey}
-        </ThemedText>
-        <ThemedText themeColor="textSecondary">
-          Save it in your password manager or print it. It is shown only once.
-        </ThemedText>
-        <Button
-          label="Copy"
-          variant="secondary"
-          onPress={() => void Clipboard.setStringAsync(newRecoveryKey)}
-        />
-        <Button
-          label={saved ? 'Saved ✓' : 'I have saved it somewhere safe'}
-          variant="secondary"
-          onPress={() => setSaved(!saved)}
-        />
-      </Screen>
-    );
-  }
 
   const switchTo = (next: Mode) => {
     setMessage(null);
@@ -90,7 +51,7 @@ export default function SignInScreen() {
     try {
       if (mode === 'sign-in') await session.signIn(email, password);
       if (mode === 'recover') await session.recover(email, recoveryKey, password);
-      if (mode === 'sign-up') setNewRecoveryKey(await session.register(email, password, inviteCode));
+      if (mode === 'sign-up') await session.register(email, password, inviteCode);
     } catch (error) {
       setMessage(describeError(error));
     } finally {
@@ -186,6 +147,5 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  recoveryKey: { fontFamily: 'monospace', fontSize: 20, lineHeight: 32, textAlign: 'center' },
   link: { minHeight: 48, justifyContent: 'center' },
 });

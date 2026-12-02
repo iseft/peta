@@ -125,19 +125,34 @@ export function unwrapKey(wrapped: string, wrappingKey: Uint8Array): Uint8Array 
   );
 }
 
+export interface NewRecoveryKey {
+  // Shown to the user once; never stored or sent.
+  recoveryKey: string;
+  recoveryWrappedDataKey: string;
+  recoveryProof: string;
+}
+
+// A fresh Recovery Key for an existing Data Key; the old key stops working
+// once the server stores this one.
+export function createRecoveryKey(dataKey: Uint8Array): NewRecoveryKey {
+  const bytes = sodium.randombytes_buf(KEY_BYTES);
+  const keys = deriveRecoveryKeys(bytes);
+  return {
+    recoveryKey: formatRecoveryKey(bytes),
+    recoveryWrappedDataKey: wrapKey(dataKey, keys.wrappingKey),
+    recoveryProof: keys.recoveryProof,
+  };
+}
+
 export function createVault(password: string, email: string): NewVault {
   const dataKey = sodium.randombytes_buf(KEY_BYTES);
-  const recoveryKeyBytes = sodium.randombytes_buf(KEY_BYTES);
   const passwordKeys = derivePasswordKeys(password, email);
-  const recoveryKeys = deriveRecoveryKeys(recoveryKeyBytes);
   return {
     dataKey,
-    recoveryKey: formatRecoveryKey(recoveryKeyBytes),
     authHash: passwordKeys.authHash,
     kdfVersion: KDF_VERSION,
     wrappedDataKey: wrapKey(dataKey, passwordKeys.wrappingKey),
-    recoveryWrappedDataKey: wrapKey(dataKey, recoveryKeys.wrappingKey),
-    recoveryProof: recoveryKeys.recoveryProof,
+    ...createRecoveryKey(dataKey),
   };
 }
 

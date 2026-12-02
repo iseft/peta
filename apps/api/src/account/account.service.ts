@@ -5,6 +5,7 @@ import type {
   RecoveryStartDTO,
   RecoveryStartResultDTO,
   RegisterDTO,
+  ReplaceRecoveryKeyDTO,
   VaultDTO,
 } from '@peta/shared';
 import type { Vault } from '@db';
@@ -81,6 +82,19 @@ export class AccountService {
       { kdfVersion: vault.kdfVersion, wrappedDataKey: input.wrappedDataKey },
     );
     await this.credentials.deleteUserSessions(userId);
+  }
+
+  async replaceRecoveryKey(
+    userId: string,
+    input: ReplaceRecoveryKeyDTO,
+  ): Promise<void> {
+    if (!(await this.credentials.verifyAuthHash(userId, input.authHash))) {
+      throw new CredentialsError('The password is wrong');
+    }
+    await this.account.updateVaultRecovery(userId, {
+      recoveryWrappedDataKey: input.recoveryWrappedDataKey,
+      recoveryProofHash: sha256(input.recoveryProof),
+    });
   }
 
   async startRecovery(

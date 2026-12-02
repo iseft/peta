@@ -171,6 +171,16 @@ function SettingsForm({ profile }: { profile: Profile }) {
 
       <ChangePassword />
 
+      <Card>
+        <ThemedText type="smallBold">Recovery Key</ThemedText>
+        <Row
+          title="Create a new Recovery Key"
+          detail="If you lost yours. The old one stops working."
+          onPress={() => router.push('/recovery-key')}
+          trailing={<ThemedText>›</ThemedText>}
+        />
+      </Card>
+
       <View style={styles.actions}>
         <Button label="Sign out" variant="secondary" onPress={() => void leave()} />
         <Button

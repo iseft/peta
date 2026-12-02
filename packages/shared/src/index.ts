@@ -1,3 +1,4 @@
+export * from './app';
 export * from './health/health-status.dto';
 export * from './money/money.dto';
 export * from './money/convert';

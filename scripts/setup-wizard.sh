@@ -273,9 +273,9 @@ wait_for_health() {
 
 run_wizard() {
 
-TOTAL_STAGES=8
+TOTAL_STAGES=9
 
-banner "Peta: 1Password, signing key, Railway"
+banner "Peta: 1Password, signing key, Railway, Google Play"
 
 stage "1Password: vault"
 for cmd in op railway gh pnpm docker curl node openssl; do
@@ -397,6 +397,29 @@ for _ in 1 2 3 4 5; do
 done || warn "not healthy yet; check the deploy logs in the Railway dashboard"
 # The release build reads it (scripts/build-android-release.sh).
 save_fields "$RAILWAY_ITEM" "api_url_prod=https://$API_DOMAIN/api"
+pause
+
+stage "Google Play: internal testing"
+say "Testers install from Google Play and get updates there. The API serves the two"
+say "pages Play asks for, so no website is needed."
+PRIVACY_URL="https://$API_DOMAIN/api/legal/privacy"
+DELETE_URL="https://$API_DOMAIN/api/legal/delete-account"
+ask SUPPORT_EMAIL "Contact email shown on those pages (Enter to use your Play listing's):" || true
+if [[ -n "${SUPPORT_EMAIL:-}" ]]; then
+  railway variable set "SUPPORT_EMAIL=$SUPPORT_EMAIL" --service backend >/dev/null
+  printf '  %s✓ set%s SUPPORT_EMAIL\n' "$GREEN" "$RESET"
+fi
+open_url "https://play.google.com/console"
+step "Create app: the name from packages/shared/src/app.ts (not \"PETA\", a trademark), App, Free."
+step "Testing → Internal testing → Testers: an email list with your and your friends' Google accounts."
+step "App content → Privacy policy: $PRIVACY_URL"
+step "App content → Data safety: collects Email address (account management), not shared,"
+step "  encrypted in transit, deletion on request at $DELETE_URL"
+step "App content → App access: give a test account if asked (create one with an invite below)."
+step "Run: pnpm run build:android:release   (bump versionCode in apps/mobile/app.json each time)"
+step "Internal testing → Create new release → let Google manage the app signing key,"
+step "  upload the .aab it prints, roll out, then send testers the opt-in link."
+note "The package name com.iseft.peta is permanent once uploaded."
 pause
 
 stage "Invites"

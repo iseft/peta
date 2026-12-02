@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds a release APK for installing over USB (no Play Store: Peta is for a
-# few invited people), signed with the key in 1Password:
+# Builds, signed with the key in 1Password:
+#   - an .aab to upload to Google Play's internal testing track (Peta is for a
+#     few invited people), where the key is the upload key and Google signs
+#     what testers install (Play App Signing);
+#   - an .apk to install directly over USB: adb install -r <file>.
 #   pnpm run build:android:release        (`eval $(op signin)` first if needed)
-#   adb install -r apps/mobile/build/peta-<version>-<code>.apk
-# Bump expo.android.versionCode in apps/mobile/app.json for every build you
-# hand out. Android only installs an update over the old app when the signing
-# key is the same, so never replace the key.
+# Bump expo.android.versionCode in apps/mobile/app.json before every build:
+# Google Play rejects a versionCode it has seen. Never replace the key.
 set -euo pipefail
 
 VAULT="PETA"
@@ -37,9 +38,15 @@ echo "Building $VERSION ($VERSION_CODE)…"
 
 cd "$MOBILE"
 CI=1 npx expo prebuild --platform android --clean
-(cd android && ./gradlew assembleRelease)
+(cd android && ./gradlew bundleRelease assembleRelease)
 
+AAB="$MOBILE/android/app/build/outputs/bundle/release/app-release.aab"
 APK="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
+AAB_SIGNER="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')"
+if [ "$AAB_SIGNER" != "$EXPECTED_SHA256" ]; then
+  echo "The bundle is not signed with the release key (signer $AAB_SIGNER)." >&2
+  exit 1
+fi
 APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
 SIGNER="$("$APKSIGNER" verify --print-certs "$APK" | grep 'SHA-256 digest' | head -1 | sed 's/.*: //' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
 if [ "$SIGNER" != "$EXPECTED_SHA256" ]; then
@@ -47,8 +54,10 @@ if [ "$SIGNER" != "$EXPECTED_SHA256" ]; then
   exit 1
 fi
 
-OUT="$MOBILE/build/peta-$VERSION-$VERSION_CODE.apk"
+OUT="$MOBILE/build/peta-$VERSION-$VERSION_CODE"
 mkdir -p "$MOBILE/build"
-cp "$APK" "$OUT"
-echo "Signed with the release key: $OUT"
-echo "Install on a phone connected over USB: adb install -r \"$OUT\""
+cp "$AAB" "$OUT.aab"
+cp "$APK" "$OUT.apk"
+echo "Signed with the release key:"
+echo "  $OUT.aab  → Play Console: Testing → Internal testing → Create new release"
+echo "  $OUT.apk  → adb install -r \"$OUT.apk\""

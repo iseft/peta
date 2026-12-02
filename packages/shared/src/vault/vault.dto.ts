@@ -45,6 +45,16 @@ export const changePasswordSchema = z.object({
 });
 export type ChangePasswordDTO = z.infer<typeof changePasswordSchema>;
 
+// Replaces the Recovery Key: the app wraps the Data Key under a new one.
+// The current password is required again, so an unlocked phone left lying
+// around is not enough to lock its owner out of recovery.
+export const replaceRecoveryKeySchema = z.object({
+  authHash: key32Schema,
+  recoveryWrappedDataKey: wrappedKeySchema,
+  recoveryProof: key32Schema,
+});
+export type ReplaceRecoveryKeyDTO = z.infer<typeof replaceRecoveryKeySchema>;
+
 export const recoveryStartSchema = z.object({
   email: emailSchema,
   recoveryProof: key32Schema,

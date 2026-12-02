@@ -5,7 +5,7 @@ Peta (Personal Expense Tracking Application) compares a user's plan with what ac
 ## Stack (mirrors language-learning-app-blocker)
 
 - pnpm workspace, Node 22, Husky, Conventional Commits.
-- For the operator and a few invited friends: no Play Store, no marketing site, no domain. Release APKs are installed over USB.
+- For the operator and a few invited friends: distributed through Google Play's internal testing track (up to 100 testers, not public), with no marketing site or domain. The API serves the privacy and account-deletion pages Play asks for. The display name is one constant (`packages/shared/src/app.ts`), to be changed from "Peta" since "PETA" is a registered trademark.
 - End-to-end encrypted (ADR 0004): nobody but the user, the operator included, can read their data.
 - `apps/api` (package `backend`): NestJS 11, Prisma + PostgreSQL, Better Auth (email + password, invite-only sign-up), zod; module → controller → service → repository. Stores Encrypted Records and serves ECB exchange rates.
 - `apps/mobile` (package `mobile`): Expo + Expo Router, TanStack Query, libsodium. Decrypts records in memory and computes every view. Online-first (ADR 0001). Android first.
@@ -29,7 +29,7 @@ Peta (Personal Expense Tracking Application) compares a user's plan with what ac
 - Savings: one pot of Holdings (Asset Class, allocation %, expected return %). Lines in Saving Subcategories are Contributions. Estimated value is `V·(1+H/12)+B` per Holding per month. Rebalance calculator with a reminder date. Withdrawals are neutral for 50/30/20.
 - Emergency Fund: Holdings with name and allocation only. Months Covered = balance ÷ monthly Need total, shown red below the Emergency Fund Target. Spending from it counts as spending in the chosen Subcategory.
 - Settings: email (read-only), password change (re-wraps the Data Key, signs other devices out), name, Payment Details (copyable), Default Currency, Opening Balance, Emergency Fund Target, and derived values: Available Wealth, Annual Income, total savings, Active Categories.
-- Accounts: sign-up with an Invite, email and password; a Recovery Key shown once replaces a forgotten password. Unlock with fingerprint or device PIN after the first sign-in.
+- Accounts: sign-up with an Invite, email and password; a Recovery Key shown once replaces a forgotten password (asked again until confirmed saved; replaceable in Settings). Unlock with fingerprint or device PIN after the first sign-in.
 - First launch: onboarding for Default Currency, Opening Balance and Emergency Fund Target.
 
 ## Out of scope for now
@@ -49,5 +49,5 @@ Wishlist and Envelopes, Savings Goals, receipt recognition, Excel import, househ
 
 ## Setup steps that need you
 
-- `eval $(op signin)`, then `scripts/setup-wizard.sh`: auth secret, Android signing key, Railway, first Invites.
-- `pnpm run build:android:release`, then `adb install -r` the APK it prints.
+- `eval $(op signin)`, then `scripts/setup-wizard.sh`: auth secret, Android signing key, Railway, Google Play internal testing, first Invites.
+- `pnpm run build:android:release`: upload the `.aab` to internal testing (or `adb install -r` the `.apk`).

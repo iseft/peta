@@ -25,6 +25,10 @@ export class AppConfigService {
     return this.configService.getOrThrow<string>('BETTER_AUTH_URL');
   }
 
+  get supportEmail(): string | undefined {
+    return this.configService.get<string>('SUPPORT_EMAIL');
+  }
+
   get fxApiUrl(): string {
     return this.configService.getOrThrow<string>('FX_API_URL');
   }

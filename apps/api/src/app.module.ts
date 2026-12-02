@@ -6,6 +6,7 @@ import { AppConfigModule } from './app-config/app-config.module';
 import { AuthModule } from './auth/auth.module';
 import { CoreModule } from './core/core.module';
 import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
+import { LegalModule } from './legal/legal.module';
 import { RecordsModule } from './records/records.module';
 
 @Module({
@@ -21,6 +22,7 @@ import { RecordsModule } from './records/records.module';
     AccountModule,
     RecordsModule,
     ExchangeRatesModule,
+    LegalModule,
   ],
 })
 export class AppModule {}

@@ -8,12 +8,13 @@ import { Screen } from '@/components/screen';
 // Sign-in is required, then unlocking (ADR 0004), then onboarding sets the
 // Default Currency everything else is shown in.
 export default function Index() {
-  const { status } = useSession();
+  const { status, recoveryKeyPending } = useSession();
   const profile = useProfile();
 
   if (status === 'loading') return <Screen><QueryState error={null} onRetry={() => {}} /></Screen>;
   if (status === 'signedOut') return <Redirect href="/sign-in" />;
   if (status === 'locked') return <Redirect href="/unlock" />;
+  if (recoveryKeyPending) return <Redirect href="/recovery-key" />;
   if (!profile.data) {
     return (
       <Screen>

@@ -6,4 +6,6 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000/
 // Better Auth lives under the API at /api/auth.
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');
 
-export const APP_NAME = 'Peta';
+// One name for the app everywhere (packages/shared/src/app.ts); app.json's
+// expo.name must match it.
+export { APP_NAME } from '@peta/shared';

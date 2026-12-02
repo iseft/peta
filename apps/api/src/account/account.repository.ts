@@ -46,6 +46,13 @@ export class AccountRepository {
     ]);
   }
 
+  async updateVaultRecovery(
+    userId: string,
+    recovery: Pick<Vault, 'recoveryWrappedDataKey' | 'recoveryProofHash'>,
+  ): Promise<void> {
+    await this.prisma.vault.update({ where: { userId }, data: recovery });
+  }
+
   // Marks an unused Invite as used; false when there is none.
   async updateInviteToUsed(
     codeHash: Uint8Array<ArrayBuffer>,

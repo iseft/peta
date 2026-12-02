@@ -13,11 +13,13 @@ import {
   recoveryFinishSchema,
   recoveryStartSchema,
   registerSchema,
+  replaceRecoveryKeySchema,
   type ChangePasswordDTO,
   type RecoveryFinishDTO,
   type RecoveryStartDTO,
   type RecoveryStartResultDTO,
   type RegisterDTO,
+  type ReplaceRecoveryKeyDTO,
   type VaultDTO,
 } from '@peta/shared';
 import { Public } from '../auth/decorators/public.decorator';
@@ -55,6 +57,17 @@ export class AccountController {
     @Body(new ZodValidationPipe(changePasswordSchema)) body: ChangePasswordDTO,
   ): Promise<void> {
     return this.account.changePassword(userId, body);
+  }
+
+  @Throttle(PUBLIC_LIMIT)
+  @Post('recovery-key')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  replaceRecoveryKey(
+    @UserId() userId: string,
+    @Body(new ZodValidationPipe(replaceRecoveryKeySchema))
+    body: ReplaceRecoveryKeyDTO,
+  ): Promise<void> {
+    return this.account.replaceRecoveryKey(userId, body);
   }
 
   @Public()

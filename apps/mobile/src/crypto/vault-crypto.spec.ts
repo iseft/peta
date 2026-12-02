@@ -7,6 +7,7 @@ import {
 
 import { formatRecoveryKey, parseRecoveryKey } from './recovery-key-format';
 import {
+  createRecoveryKey,
   createVault,
   decryptRecord,
   derivePasswordKeys,
@@ -68,6 +69,21 @@ describe('vault crypto', () => {
     expect(() =>
       decryptRecord(dataKey, { ...header, id: '00000000-0000-4000-8000-000000000000' }, ciphertext),
     ).toThrow();
+  });
+});
+
+describe('createRecoveryKey', () => {
+  beforeAll(ready);
+
+  it('wraps the same Data Key under a new key and retires nothing locally', () => {
+    const vault = createVault(password, email);
+    const fresh = createRecoveryKey(vault.dataKey);
+    const keys = recoveryKeysFromText(fresh.recoveryKey)!;
+
+    expect(fresh.recoveryKey).not.toBe(vault.recoveryKey);
+    expect(keys.recoveryProof).toBe(fresh.recoveryProof);
+    expect(unwrapKey(fresh.recoveryWrappedDataKey, keys.wrappingKey)).toEqual(vault.dataKey);
+    expect(() => unwrapKey(fresh.recoveryWrappedDataKey, recoveryKeysFromText(vault.recoveryKey)!.wrappingKey)).toThrow();
   });
 });
 
