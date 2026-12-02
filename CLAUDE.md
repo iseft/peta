@@ -1,42 +1,42 @@
 # CLAUDE.md
 
-**Peta** (Personal Expense Tracking Application): an Android (later iOS) budgeting app that puts a user's plan next to what they actually spend, against the 50/30/20 rule, plus a NestJS backend and a marketing site. Domain vocabulary is in `GLOSSARY.md`; decisions in `docs/adr/`; scope and slices in `docs/mvp-spec.md`. Use the glossary's terms in code, comments and UI copy. The structure mirrors `~/repos/language-learning-app-blocker`, except that Peta is online-first (ADR 0001).
+**Peta** (Personal Expense Tracking Application): an Android budgeting app that puts a user's plan next to what they actually spend, against the 50/30/20 rule, plus a NestJS backend. It is for the operator and a few invited friends (no Play Store, no marketing site, no domain), and end-to-end encrypted: the server cannot read anyone's data (ADR 0004). Domain vocabulary is in `GLOSSARY.md`; decisions in `docs/adr/`; scope and slices in `docs/mvp-spec.md`. Use the glossary's terms in code, comments and UI copy. The structure mirrors `~/repos/language-learning-app-blocker`, except that Peta is online-first (ADR 0001).
 
 ## Commands
 
-pnpm workspace monorepo (`apps/*`, `packages/*`). The API's package name is `backend` (dir `apps/api`); the marketing site is `web` (dir `apps/web`). Node is pinned in `.nvmrc`: run `nvm use` first, tests refuse other majors.
+pnpm workspace monorepo (`apps/*`, `packages/*`). The API's package name is `backend` (dir `apps/api`). Node is pinned in `.nvmrc`: run `nvm use` first, tests refuse other majors.
 
 ```bash
-scripts/setup-wizard.sh      # One-time setup: 1Password vault "PETA", Clerk, Payload secrets, Railway (re-runnable)
-pnpm run env:pull            # Write apps/{api,web,mobile}/.env from their .env.example via 1Password (`eval $(op signin)` first)
+scripts/setup-wizard.sh      # One-time setup: 1Password vault "PETA", auth secret, Android signing key, Railway, Invites (re-runnable)
+pnpm run env:pull            # Copy apps/{api,mobile}/.env.example to .env (local development needs no secrets)
 pnpm run db:up               # Local Postgres on port 5435
 pnpm run dev:backend         # NestJS watch mode
 pnpm run build:shared        # Rebuild packages/shared (required after any change to it)
-pnpm run dev:web             # Marketing site + CMS on http://localhost:3001 (admin at /admin)
+pnpm run invite:create:dev   # Print a local Invite code (production: see the wizard's last stage)
 pnpm run dev:mobile          # Metro for apps/mobile; the installed development build connects to it
 pnpm run android             # Build + install the Android development build, then start Metro (needs JAVA_HOME, see below)
-pnpm run build:android:release  # Google Play upload bundle (.aab) in apps/mobile/build/. Bump expo.version and expo.android.versionCode in app.json first
-pnpm run test                # shared → backend → mobile → web
+pnpm run build:android:release  # Signed release APK in apps/mobile/build/ (`adb install -r` it). Bump expo.android.versionCode first
+pnpm run test                # shared → backend → mobile
 pnpm run lint
 pnpm run type-check
 cd apps/api && npx jest src/path/to/file.spec.ts       # Single test file
 cd apps/api && pnpm run prisma:migrate                 # Create + apply a migration
-cd apps/api && pnpm run seed:dev                       # Upsert the Categories, purge deleted-account records older than 3 years; also runs before every deploy
-cd apps/web && pnpm payload migrate:create <name>    # After changing a collection/block: CMS migration (src/marketing/migrations)
-pnpm run payload:migrate:web && pnpm run seed:web   # Apply CMS migrations; create launch pages/admin if missing (never overwrites)
 cd apps/mobile && npx expo start                       # Also regenerates typed routes (.expo/types): run once after adding a screen, or type-check rejects its href
 ```
 
-Secrets live only in the 1Password vault "PETA" as `op://` references in the `.env.example` files. Add variables to the template (and to `app-config.schema.ts` for the API, which strips undeclared keys), never to the generated `.env`.
+Production secrets live only in the 1Password vault "PETA" and on Railway. Add variables to the `.env.example` templates (and to `app-config.schema.ts` for the API, which strips undeclared keys), never to the generated `.env`.
 
 ## Architecture
 
-- `apps/api/`: NestJS 11, Prisma + PostgreSQL, Clerk, zod. Deploys on Railway as service `backend`. Exchange rates: `exchange-rates/` caches the ECB's daily rates (Frankfurter API) in `ExchangeRate`; every Budget Item and Transaction stores its own rate to the Default Currency (ADR 0002). Money is integer minor units (`BigInt` in Prisma, `number` in DTOs) with ISO 4217 exponents from `currencyExponent` in `packages/shared`, never from `Intl`. Dates are `@db.Date` columns and `"YYYY-MM-DD"` strings (`common/dates/date-only.ts`).
+- **End-to-end encryption (ADR 0004)** shapes everything: the app derives keys from the password (Argon2id), encrypts each user-entered thing into an Encrypted Record (XChaCha20-Poly1305, libsodium), and computes every total itself. The server stores ciphertext, wrapped keys and hashes. Never add a server feature that needs to read a user's amounts, names or dates; never send the password, Master Key or Data Key.
+- `apps/api/`: NestJS 11, Prisma + PostgreSQL, Better Auth, zod. Deploys on Railway as service `backend`. Features:
+  - `auth/`: Better Auth mounted at `/api/auth` (`better-auth.ts` is the only file that loads it, an ES module that Jest cannot), sign-up and password endpoints disabled; a global `AuthGuard` checks the session cookie, `@Public()` opts out, `@UserId()` reads the caller.
+  - `account/`: invite-only registration, vault (wrapped Data Key), password change and recovery, account deletion. A password change writes the new Auth Hash and the re-wrapped Data Key in one transaction.
+  - `records/`: Encrypted Records, read all at once and written in all-or-nothing batches.
+  - `exchange-rates/`: caches the ECB's daily rates (Frankfurter API) and serves a whole day at a time.
+- `packages/shared/` (`@peta/shared`): zod schemas for API bodies and for each record kind (`records/records.ts`, with `RECORD_SCHEMA_VERSIONS`: bump one when its fields change and upgrade old records in the app), the fixed Categories, and the pure calculations the app runs (`budget/monthly-budget.ts`, `budget/budget-item-edit.ts`, `money/convert.ts`). Money is integer minor units with ISO 4217 exponents from `currencyExponent`, never from `Intl`; dates are `"YYYY-MM-DD"` strings. Every Budget Item stores its own rate to the Default Currency (ADR 0002).
+- `apps/mobile/` (package `mobile`): Expo SDK 58 with Expo Router (`src/app/`), no local database (ADR 0001). `auth/session.tsx` owns sign-in, registration, the Recovery Key, unlocking (fingerprint/PIN via SecureStore, or the password) and sign-out; `crypto/vault-crypto.ts` holds the key hierarchy (tests run it on libsodium's WebAssembly build); `vault/vault-data.ts` decrypts; `api/queries.ts` exposes TanStack Query hooks that read the decrypted records and write encrypted batches. Decrypted data stays in memory. Config comes from `apps/mobile/.env` (`EXPO_PUBLIC_API_URL`, the emulator's address); `build:android:release` overrides it with the Railway URL from 1Password. Builds use Android Studio's bundled JDK: `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME="$HOME/Library/Android/sdk"`. Restart Metro after installing packages.
 - `.railway/railway.ts`: Railway infrastructure as code (services, build/start/pre-deploy/health check). Variables are unmanaged: set them with `railway variable set` from 1Password, never in this file. Change infra with `railway config plan`, then `railway config apply`; a service missing from the file gets deleted on apply.
-- `apps/web/` (package `web`): marketing site + Payload CMS (Next.js 16, Payload 3, Tailwind 4), ported from language-learning-app-blocker. Hosts the privacy policy, terms and account-deletion page Google Play needs. Legal pages are written in `src/legal/*.md` (Markdown subset parsed by `src/seed/markdown.ts`); `pnpm run push:legal:prod` uploads them to production as drafts. CMS uploads go to the Railway bucket `media` (the wizard sets the `S3_*` references on `web`); on Railway the config refuses to start without it, since the deploy filesystem is ephemeral. Payload's tables live in the `payload` schema of the same Postgres as the API (Prisma owns `public`). Brand tokens are still the sibling app's (`src/app/(frontend)/styles.css`, `public/`), to be replaced with Peta's.
-- Error tracking: the Sentry SDK reporting to **Better Stack** through Sentry-compatible DSNs. API: `src/instrument.ts`, off unless `BETTERSTACK_DSN` is set. Mobile: `@sentry/react-native` initialised in the root layout, release builds only, off unless `EXPO_PUBLIC_BETTERSTACK_DSN` is set.
-- `packages/shared/` (`@peta/shared`): zod schemas and DTOs shared by the API and the mobile app, plus `currencyExponent`.
-- `apps/mobile/` (package `mobile`): Expo SDK 58 with Expo Router (`src/app/`), TanStack Query over the API (`src/api/queries.ts`, responses parsed with the shared zod schemas), no local database (ADR 0001). Sign-in is required: Clerk email + password, with email-code verification at sign-up and for Device Trust on new devices; "Forgot password?" opens Clerk's hosted Account Portal (`lib/account-portal.ts`). Config comes from `apps/mobile/.env` (`EXPO_PUBLIC_*`, written by `env:pull`, pointing at development Clerk and the emulator); `build:android:release` overrides it with the production values from 1Password (items Clerk and Railway) and refuses to build if they look wrong. Builds use Android Studio's bundled JDK: `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME="$HOME/Library/Android/sdk"`. Restart Metro after installing packages.
 
 ### Backend conventions
 
@@ -44,9 +44,8 @@ Secrets live only in the 1Password vault "PETA" as `op://` references in the `.e
 - Only repositories touch Prisma. Repositories expose CRUD only (`find*/create*/update*/delete*`); decisions such as get-or-create belong in services. Services may inject repositories directly, with no pass-through services.
 - Validate request bodies with `ZodValidationPipe` and schemas from `packages/shared`.
 - Throw domain errors from `common/exceptions` in services; global filters map them to HTTP.
-- Auth: a global `AuthGuard` requires a valid Clerk token on every route; `@Public()` opts out. Read the caller with `@ClerkUserId()`. A user's first request creates their row (with Savings and an Emergency Fund); planning endpoints call `UsersService.getOnboardedUser`, which answers 409 until onboarding has set the Default Currency.
 - Name functions verb then noun (`findBudgetItems`). Comments only where they explain a why the code cannot. Split files past ~300 lines.
-- Unit tests are `*.spec.ts` next to the code (Jest). Pure calculations (e.g. `budget/monthly-budget.ts`) live apart from services so they are tested without mocks.
+- Unit tests are `*.spec.ts` next to the code (Jest). Pure calculations live in `packages/shared` so they are tested without mocks.
 
 ## Workflow
 

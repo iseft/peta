@@ -114,6 +114,26 @@ _Avoid:_ reserve goal, required reserve
 
 ## Account
 
+**Invite**
+A single-use code, created by the operator, that sign-up requires.
+_Avoid:_ invitation link, referral
+
+**Master Key**
+The key the app derives from the user's password; it never leaves the phone (ADR 0004).
+_Avoid:_ password hash, user key
+
+**Data Key**
+The random key that encrypts all of a user's records. The server holds it only wrapped under the Master Key and the Recovery Key.
+_Avoid:_ encryption key, vault key
+
+**Recovery Key**
+The code shown once at sign-up that can replace a forgotten password. Without it and the password, the data cannot be read by anyone.
+_Avoid:_ backup code, reset key
+
+**Encrypted Record**
+One user-entered thing (profile, Payment Detail, Subcategory, Budget Item, …) as the server stores it: ciphertext plus its kind.
+_Avoid:_ blob, document, item
+
 **Payment Details**
 A labelled bank account number, IBAN or payment handle (Revolut, Wise) the user can copy with one tap to share. Not tracked as a balance.
 _Avoid:_ bank account, wallet, account

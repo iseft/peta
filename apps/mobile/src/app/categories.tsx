@@ -1,4 +1,4 @@
-import type { SubcategoryDTO } from '@peta/shared';
+import type { Subcategory } from '@/vault/vault-data';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -15,7 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 // Subcategories are made where they are used (e.g. adding a Budget Item).
 export default function CategoriesScreen() {
   const categories = useCategories();
-  const [editing, setEditing] = useState<SubcategoryDTO | null>(null);
+  const [editing, setEditing] = useState<Subcategory | null>(null);
 
   if (!categories.data) {
     return (
@@ -53,7 +53,7 @@ export default function CategoriesScreen() {
   );
 }
 
-function EditSubcategory({ subcategory, onDone }: { subcategory: SubcategoryDTO; onDone: () => void }) {
+function EditSubcategory({ subcategory, onDone }: { subcategory: Subcategory; onDone: () => void }) {
   const update = useUpdateSubcategory();
   const remove = useDeleteSubcategory();
   const [name, setName] = useState(subcategory.name);

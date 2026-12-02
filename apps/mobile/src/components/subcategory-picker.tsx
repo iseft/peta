@@ -1,4 +1,4 @@
-import type { CategoryDTO } from '@peta/shared';
+import type { CategoryWithSubcategories } from '@/vault/vault-data';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,7 +9,7 @@ import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 
 type SubcategoryPickerProps = {
-  categories: CategoryDTO[];
+  categories: CategoryWithSubcategories[];
   categoryId: string | null;
   subcategoryId: string | null;
   onChange: (categoryId: string, subcategoryId: string | null) => void;

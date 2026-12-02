@@ -1,18 +1,18 @@
-import { useAuth } from '@clerk/expo';
 import { Redirect, Tabs, useRouter } from 'expo-router';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { useSession } from '@/auth/session';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
 // One tab per built slice (docs/mvp-spec.md): Annual, Transactions, Savings
 // and Analysis join as they are built. Settings sits behind the header button.
 export default function TabsLayout() {
-  const { isSignedIn } = useAuth();
+  const { status } = useSession();
   const router = useRouter();
   const theme = useTheme();
 
-  if (!isSignedIn) return <Redirect href="/sign-in" />;
+  if (status !== 'unlocked') return <Redirect href="/" />;
 
   return (
     <Tabs

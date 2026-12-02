@@ -1,14 +1,12 @@
-import './instrument';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { setupApp } from './app-setup';
-import { SentryForwardingLogger } from './observability/sentry-forwarding.logger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: new SentryForwardingLogger(),
-  });
+  // Better Auth reads its own request bodies, so Nest's parser is added in
+  // setupApp after the auth routes rather than in front of everything.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   app.enableShutdownHooks();
   setupApp(app);
 

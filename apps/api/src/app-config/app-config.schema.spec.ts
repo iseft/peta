@@ -1,8 +1,9 @@
-import { appConfigSchema } from './app-config.schema';
+import { appConfigSchema, LOCAL_AUTH_SECRET } from './app-config.schema';
 
 const requiredConfig = {
   DATABASE_URL: 'postgresql://postgres:postgres@localhost:5435/peta',
-  CLERK_SECRET_KEY: 'sk_test_1',
+  BETTER_AUTH_SECRET: LOCAL_AUTH_SECRET,
+  BETTER_AUTH_URL: 'http://localhost:3000',
 };
 
 describe('appConfigSchema', () => {
@@ -10,9 +11,18 @@ describe('appConfigSchema', () => {
     expect(appConfigSchema.parse(requiredConfig).PORT).toBe(3000);
   });
 
-  it('refuses to boot without a Clerk secret key', () => {
+  it('refuses to boot without an auth secret', () => {
+    const { BETTER_AUTH_SECRET: _secret, ...config } = requiredConfig;
+
+    expect(() => appConfigSchema.parse(config)).toThrow();
+  });
+
+  it('refuses the local auth secret on Railway', () => {
     expect(() =>
-      appConfigSchema.parse({ DATABASE_URL: requiredConfig.DATABASE_URL }),
+      appConfigSchema.parse({
+        ...requiredConfig,
+        RAILWAY_ENVIRONMENT_NAME: 'production',
+      }),
     ).toThrow();
   });
 

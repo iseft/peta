@@ -201,19 +201,17 @@ finish() {
 
 VAULT="PETA"
 REPO="iseft/peta"
-# Nothing in this wizard writes a .env directly: secrets go to 1Password and
-# `pnpm env:pull` renders apps/api/.env and apps/web/.env from them.
+# Nothing in this wizard writes a .env: local development needs no secrets
+# (`pnpm env:pull` copies the templates), and production secrets go to
+# 1Password and Railway.
 ENV_FILE="/dev/null/no-env-file"
 
 cd "$(dirname "$0")/.."
 
 # One 1Password item per service, one field per key: op://PETA/<item>/<field>.
-# The Clerk development keys use the labels the item was created with
-# (CLERK_SECRET_KEY, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY); production keys get a
-# _PROD suffix.
-CLERK_ITEM="Clerk"
-PAYLOAD_ITEM="Payload"
-# Public production URLs for the mobile release build.
+AUTH_ITEM="Better Auth"
+SIGNING_ITEM="Android signing key"
+# The production API URL, for the release build.
 RAILWAY_ITEM="Railway"
 
 # save_fields ITEM LABEL=VALUE... sets those fields on a 1Password item,
@@ -275,9 +273,9 @@ wait_for_health() {
 
 run_wizard() {
 
-TOTAL_STAGES=9
+TOTAL_STAGES=8
 
-banner "Peta: 1Password, Clerk, Railway"
+banner "Peta: 1Password, signing key, Railway"
 
 stage "1Password: vault"
 for cmd in op railway gh pnpm docker curl node openssl; do
@@ -301,59 +299,46 @@ else
 fi
 pause
 
-stage "Clerk: API keys"
-if has_field "$CLERK_ITEM" CLERK_SECRET_KEY; then
-  printf '  %s✓ development keys saved%s\n' "$GREEN" "$RESET"
+stage "1Password: auth secret"
+say "Better Auth signs session cookies with a secret. This generates it if missing."
+if has_field "$AUTH_ITEM" secret_prod; then
+  printf '  %s✓ secret saved%s\n' "$GREEN" "$RESET"
 else
-  say "Copy the Development instance keys of the Clerk application \"PETA\"."
-  open_url "https://dashboard.clerk.com/"
-  ask CLERK_PUBLISHABLE_KEY_DEV "Development Publishable key (pk_test_…):"
-  ask_secret CLERK_SECRET_KEY_DEV "Development Secret key (sk_test_…):"
-  [[ "$CLERK_SECRET_KEY_DEV" == sk_test_* ]] || { warn "that isn't a development secret key (sk_test_…)"; exit 1; }
-  save_fields "$CLERK_ITEM" "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$CLERK_PUBLISHABLE_KEY_DEV" "CLERK_SECRET_KEY=$CLERK_SECRET_KEY_DEV"
-fi
-if has_field "$CLERK_ITEM" CLERK_SECRET_KEY_PROD; then
-  printf '  %s✓ production keys saved%s\n' "$GREEN" "$RESET"
-else
-  note "Railway runs against the Production instance. No production instance yet? Press Enter; stage 8 will stop until one exists."
-  open_url "https://dashboard.clerk.com/"
-  step "Switch the PETA application to its Production instance and open API keys."
-  ask CLERK_PUBLISHABLE_KEY_PROD "Production Publishable key (pk_live_…, Enter to skip):" || true
-  if [[ -n "${CLERK_PUBLISHABLE_KEY_PROD:-}" ]]; then
-    ask_secret CLERK_SECRET_KEY_PROD "Production Secret key (sk_live_…):"
-    [[ "$CLERK_SECRET_KEY_PROD" == sk_live_* ]] || { warn "that isn't a production secret key (sk_live_…)"; exit 1; }
-    save_fields "$CLERK_ITEM" "CLERK_PUBLISHABLE_KEY_PROD=$CLERK_PUBLISHABLE_KEY_PROD" "CLERK_SECRET_KEY_PROD=$CLERK_SECRET_KEY_PROD"
-  fi
-fi
-note "Publishable keys go into the mobile app; they are not secrets."
-pause
-
-stage "1Password: Payload secrets"
-say "The marketing site's CMS needs random secrets; this generates any that are missing."
-missing=()
-for label in payload_secret_local revalidate_secret_local admin_password_local payload_secret_prod revalidate_secret_prod admin_password_prod; do
-  has_field "$PAYLOAD_ITEM" "$label" || missing+=("$label=$(openssl rand -hex 32)")
-done
-if (( ${#missing[@]} )); then
-  save_fields "$PAYLOAD_ITEM" "${missing[@]}"
-else
-  printf '  %s✓ all Payload secrets saved%s\n' "$GREEN" "$RESET"
-fi
-if ! has_field "$PAYLOAD_ITEM" admin_email_prod; then
-  ask ADMIN_EMAIL_PROD "Email for the production CMS admin:"
-  save_fields "$PAYLOAD_ITEM" "admin_email_prod=$ADMIN_EMAIL_PROD"
+  save_fields "$AUTH_ITEM" "secret_prod=$(openssl rand -base64 48)"
 fi
 pause
 
-stage "Local: pull env and check the API boots"
+stage "Android: signing key"
+say "Release APKs are signed with one key for good: Android only installs an"
+say "update over the old app when the key matches."
+if has_field "$SIGNING_ITEM" sha256_fingerprint; then
+  printf '  %s✓ signing key saved%s\n' "$GREEN" "$RESET"
+else
+  KEYTOOL="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}/bin/keytool"
+  [[ -x "$KEYTOOL" ]] || { warn "keytool not found; install Android Studio"; exit 1; }
+  KEY_TMP=$(umask 077 && mktemp -d)
+  KEY_PASSWORD=$(openssl rand -hex 24)
+  "$KEYTOOL" -genkeypair -v -keystore "$KEY_TMP/release.keystore" -alias peta -keyalg RSA -keysize 4096 \
+    -validity 10000 -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Peta" >/dev/null 2>&1
+  FINGERPRINT=$("$KEYTOOL" -list -v -keystore "$KEY_TMP/release.keystore" -alias peta -storepass "$KEY_PASSWORD" \
+    | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')
+  op item create --vault "$VAULT" --category Password --title "$SIGNING_ITEM" \
+    "keystore[file]=$KEY_TMP/release.keystore" "key_alias[text]=peta" \
+    "password[password]=$KEY_PASSWORD" "sha256_fingerprint[text]=$FINGERPRINT" >/dev/null
+  rm -rf "$KEY_TMP"
+  printf '  %s✓ created%s 1Password item %s\n' "$GREEN" "$RESET" "$SIGNING_ITEM"
+fi
+pause
+
+stage "Local: check the API boots"
 pnpm run env:pull
 pnpm run db:up >/dev/null
 pnpm run build >/dev/null
-( cd apps/api && pnpm run prisma:deploy >/dev/null && npx dotenv -e .env -- node dist/seed/seed.js >/dev/null )
+( cd apps/api && npx dotenv -e .env -- prisma migrate deploy >/dev/null )
 say "Booting the API against local Postgres…"
-( cd apps/api && npx dotenv -e .env -- node dist/main >/tmp/peta-wizard-api.log 2>&1 ) &
+( cd apps/api && PORT=3099 npx dotenv -e .env -- node dist/main >/tmp/peta-wizard-api.log 2>&1 ) &
 API_PID=$!
-if wait_for_health "http://localhost:3000/api/health"; then
+if wait_for_health "http://localhost:3099/api/health"; then
   kill "$API_PID" 2>/dev/null || true
 else
   kill "$API_PID" 2>/dev/null || true
@@ -361,13 +346,13 @@ else
 fi
 pause
 
-stage "GitHub: scaffold on main"
-say "Railway deploys from main, so the scaffold must be pushed before Railway is set up."
-if gh api "repos/$REPO/contents/apps/api/package.json?ref=main" >/dev/null 2>&1; then
-  printf '  %s✓ main has the api app%s\n' "$GREEN" "$RESET"
+stage "GitHub: code on main"
+say "Railway deploys from main, so the code must be merged before Railway is set up."
+if gh api "repos/$REPO/contents/apps/api/src/records?ref=main" >/dev/null 2>&1; then
+  printf '  %s✓ main has the encrypted API%s\n' "$GREEN" "$RESET"
 else
-  warn "main doesn't have the api app yet."
-  step "Push the scaffold to main, then re-run this wizard."
+  warn "main doesn't have the encrypted API yet."
+  step "Merge the pull request, then re-run this wizard."
   note "Earlier stages are safe to repeat: saved values are kept."
   exit 1
 fi
@@ -385,10 +370,7 @@ else
   say "Link this directory to the project's production environment (pick it from the list)."
   railway link
 fi
-pause
-
-stage "Railway: apply infrastructure"
-say ".railway/railway.ts declares the backend and web services, Postgres and the media bucket."
+say ".railway/railway.ts declares the backend service and Postgres."
 say "Applying it renames the project to \"peta\" and replaces the placeholder service \"peta\". Review the plan:"
 railway config plan
 note "If Railway can't see the repo, install the Railway GitHub app for $REPO first."
@@ -399,57 +381,35 @@ else
 fi
 pause
 
-stage "Railway: variables and domains"
-railway variable set 'DATABASE_URL=${{Postgres.DATABASE_URL}}' NODE_ENV=production --service backend --skip-deploys >/dev/null
-railway variable set 'DATABASE_URL=${{Postgres.DATABASE_URL}}' NODE_ENV=production --service web --skip-deploys >/dev/null
-printf '  %s✓ set%s DATABASE_URL (reference to Postgres), NODE_ENV on backend and web\n' "$GREEN" "$RESET"
-for pair in PAYLOAD_SECRET:payload_secret_prod REVALIDATE_SECRET:revalidate_secret_prod PAYLOAD_ADMIN_PASSWORD:admin_password_prod PAYLOAD_ADMIN_EMAIL:admin_email_prod; do
-  op read "op://$VAULT/$PAYLOAD_ITEM/${pair#*:}" | railway variable set "${pair%%:*}" --stdin --service web --skip-deploys >/dev/null
-done
-printf '  %s✓ set%s Payload secrets on web (from 1Password)\n' "$GREEN" "$RESET"
-# CMS uploads go to the `media` bucket; web refuses to start on Railway without it.
-railway variable set \
-  'S3_BUCKET=${{media.BUCKET}}' 'S3_ENDPOINT=${{media.ENDPOINT}}' 'S3_REGION=${{media.REGION}}' \
-  'S3_ACCESS_KEY_ID=${{media.ACCESS_KEY_ID}}' 'S3_SECRET_ACCESS_KEY=${{media.SECRET_ACCESS_KEY}}' \
-  --service web --skip-deploys >/dev/null
-printf '  %s✓ set%s S3_* on web (references to the media bucket)\n' "$GREEN" "$RESET"
-if ! has_field "$CLERK_ITEM" CLERK_SECRET_KEY_PROD; then
-  warn "1Password has no production Clerk secret key (CLERK_SECRET_KEY_PROD in item $CLERK_ITEM)."
-  step "Create the Clerk Production instance, re-run this wizard and enter its keys in stage 2."
-  exit 1
-fi
-op read "op://$VAULT/$CLERK_ITEM/CLERK_SECRET_KEY_PROD" \
-  | railway variable set CLERK_SECRET_KEY --stdin --service backend >/dev/null
-printf '  %s✓ set%s CLERK_SECRET_KEY (from 1Password)\n' "$GREEN" "$RESET"
-for svc in backend web; do
-  railway domain list --service "$svc" 2>/dev/null | grep -q 'railway.app' || railway domain --service "$svc"
-done
-ask WEB_DOMAIN "Paste the web domain Railway shows (e.g. web-production-xxxx.up.railway.app):"
-railway variable set "NEXT_PUBLIC_SERVER_URL=https://${WEB_DOMAIN#https://}" --service web >/dev/null
+stage "Railway: variables and domain"
+railway domain list --service backend 2>/dev/null | grep -q 'railway.app' || railway domain --service backend
 ask API_DOMAIN "Paste the backend domain Railway shows (e.g. backend-production-xxxx.up.railway.app):"
+API_DOMAIN="${API_DOMAIN#https://}"
+railway variable set 'DATABASE_URL=${{Postgres.DATABASE_URL}}' NODE_ENV=production \
+  "BETTER_AUTH_URL=https://$API_DOMAIN" --service backend --skip-deploys >/dev/null
+printf '  %s✓ set%s DATABASE_URL (reference to Postgres), NODE_ENV, BETTER_AUTH_URL\n' "$GREEN" "$RESET"
+op read "op://$VAULT/$AUTH_ITEM/secret_prod" \
+  | railway variable set BETTER_AUTH_SECRET --stdin --service backend >/dev/null
+printf '  %s✓ set%s BETTER_AUTH_SECRET (from 1Password)\n' "$GREEN" "$RESET"
 say "Waiting for the deploy to go healthy (the first build takes a few minutes)…"
 for _ in 1 2 3 4 5; do
-  wait_for_health "https://${API_DOMAIN#https://}/api/health" && break
+  wait_for_health "https://$API_DOMAIN/api/health" && break
 done || warn "not healthy yet; check the deploy logs in the Railway dashboard"
-# The release build reads these (scripts/build-android-release.sh).
-save_fields "$RAILWAY_ITEM" "api_url_prod=https://${API_DOMAIN#https://}/api" "web_url_prod=https://${WEB_DOMAIN#https://}"
+# The release build reads it (scripts/build-android-release.sh).
+save_fields "$RAILWAY_ITEM" "api_url_prod=https://$API_DOMAIN/api"
 pause
 
-stage "Better Stack: error reporting (optional)"
-say "Errors go to Better Stack through the Sentry SDK. Create two applications there"
-say "(\"Peta API\" and \"Peta Mobile\") and save their DSNs in 1Password item"
-say "\"Better Stack\" as api_dsn and mobile_dsn."
-if has_field "Better Stack" api_dsn && confirm "Set BETTERSTACK_DSN on Railway now?"; then
-  op read "op://$VAULT/Better Stack/api_dsn" | railway variable set BETTERSTACK_DSN --stdin --service backend >/dev/null
-  printf '  %s✓ set%s BETTERSTACK_DSN on Railway\n' "$GREEN" "$RESET"
-else
-  note "Skipped. Re-run the wizard any time to add it."
-fi
+stage "Invites"
+say "Sign-up needs an invite code, one per person. Each prints once; send it privately."
+while confirm "Create an invite now?"; do
+  railway ssh --service backend -- node apps/api/dist/scripts/create-invite.js
+done
+note "Later: railway ssh --service backend -- node apps/api/dist/scripts/create-invite.js"
 pause
 
 finish
-note "Local: apps/api/.env and apps/web/.env written by pnpm env:pull."
-note "Railway: project \"peta\", services backend + web, Postgres, bucket media."
+note "Railway: project \"peta\", service backend, Postgres."
+note "Next: pnpm run build:android:release, then adb install -r the APK it prints."
 }
 
 run_wizard "$@"; exit

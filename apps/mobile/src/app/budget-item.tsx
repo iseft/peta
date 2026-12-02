@@ -1,6 +1,5 @@
 import type {
   BudgetItemDTO,
-  CategoryDTO,
   RecurrenceUnit,
   SupportedCurrency,
   UpdateBudgetItemDTO,
@@ -16,6 +15,7 @@ import {
   useProfile,
   useSaveBudgetItem,
 } from '@/api/queries';
+import type { CategoryWithSubcategories } from '@/vault/vault-data';
 import { Button } from '@/components/button';
 import { ChoiceChips } from '@/components/choice-chips';
 import { CurrencyPicker } from '@/components/currency-picker';
@@ -64,8 +64,9 @@ export default function BudgetItemScreen() {
     );
   }
 
+  const categoryList = categories.data;
   const categoryOf = (subcategoryId: string) =>
-    categories.data.find((c) => c.subcategories.some((s) => s.id === subcategoryId))?.id ?? null;
+    categoryList.find((c) => c.subcategories.some((s) => s.id === subcategoryId))?.id ?? null;
 
   return (
     <BudgetItemForm
@@ -82,7 +83,7 @@ type FormProps = {
   existing: BudgetItemDTO | undefined;
   initialCategoryId: string | null;
   defaultCurrency: SupportedCurrency;
-  categories: CategoryDTO[];
+  categories: CategoryWithSubcategories[];
 };
 
 function BudgetItemForm({ existing, initialCategoryId, defaultCurrency, categories }: FormProps) {

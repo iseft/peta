@@ -1,43 +1,96 @@
-import { isClerkAPIResponseError, useAuth, useSignIn, useSignUp } from '@clerk/expo';
+import * as Clipboard from 'expo-clipboard';
 import { Redirect } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { useSession } from '@/auth/session';
 import { Button } from '@/components/button';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { APP_NAME, CLERK_PUBLISHABLE_KEY } from '@/config';
-import { accountPortalSignInUrl } from '@/lib/account-portal';
+import { APP_NAME } from '@/config';
+import { describeError } from '@/lib/errors';
+import { MIN_PASSWORD_LENGTH, passwordProblem } from '@/lib/passwords';
 
-type Step =
-  | { kind: 'credentials'; mode: 'sign-in' | 'sign-up' }
-  // Sign-up verifies the email; sign-in on a new device verifies Device Trust.
-  | { kind: 'code'; flow: 'sign-up' | 'device-trust'; email: string };
+type Mode = 'sign-in' | 'sign-up' | 'recover';
 
-// Email + password (the requirements deck). Clerk enforces the password
-// rules, so its own message is what the user sees. Forgotten passwords are
-// reset on Clerk's hosted Account Portal.
-const FORGOT_PASSWORD_URL = accountPortalSignInUrl(CLERK_PUBLISHABLE_KEY);
+// Email + password. The password never leaves the phone: the app derives a
+// key from it, so nobody (the server included) can reset it. Only the
+// Recovery Key shown at sign-up can (ADR 0004).
 export default function SignInScreen() {
-  const { isSignedIn } = useAuth();
-  const { signIn } = useSignIn();
-  const { signUp } = useSignUp();
-  const [step, setStep] = useState<Step>({ kind: 'credentials', mode: 'sign-in' });
+  const session = useSession();
+  const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [recoveryKey, setRecoveryKey] = useState('');
+  const [newRecoveryKey, setNewRecoveryKey] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  if (isSignedIn) return <Redirect href="/" />;
+  if (session.status === 'unlocked' || session.status === 'locked') return <Redirect href="/" />;
 
-  const run = async (action: () => Promise<void>) => {
+  if (newRecoveryKey) {
+    return (
+      <Screen
+        scroll
+        footer={
+          <Button
+            label="I saved it, continue"
+            disabled={!saved}
+            onPress={() => session.confirmRecoveryKeySaved()}
+          />
+        }>
+        <ThemedText type="subtitle">Your Recovery Key</ThemedText>
+        <ThemedText>
+          Your data is encrypted with your password, and nobody can reset it for you. If you forget
+          the password, this key is the only way back in. Without either, your data is gone.
+        </ThemedText>
+        <ThemedText selectable style={styles.recoveryKey}>
+          {newRecoveryKey}
+        </ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Save it in your password manager or print it. It is shown only once.
+        </ThemedText>
+        <Button
+          label="Copy"
+          variant="secondary"
+          onPress={() => void Clipboard.setStringAsync(newRecoveryKey)}
+        />
+        <Button
+          label={saved ? 'Saved ✓' : 'I have saved it somewhere safe'}
+          variant="secondary"
+          onPress={() => setSaved(!saved)}
+        />
+      </Screen>
+    );
+  }
+
+  const switchTo = (next: Mode) => {
+    setMessage(null);
+    setPassword('');
+    setConfirmation('');
+    setMode(next);
+  };
+
+  const needsNewPassword = mode !== 'sign-in';
+  const problem = needsNewPassword && password ? passwordProblem(password, confirmation) : null;
+  const ready =
+    email.includes('@') &&
+    password.length > 0 &&
+    (!needsNewPassword || (problem === null && confirmation === password)) &&
+    (mode !== 'sign-up' || inviteCode.trim().length > 0) &&
+    (mode !== 'recover' || recoveryKey.trim().length > 0);
+
+  const submit = async () => {
     setBusy(true);
     setMessage(null);
     try {
-      await action();
+      if (mode === 'sign-in') await session.signIn(email, password);
+      if (mode === 'recover') await session.recover(email, recoveryKey, password);
+      if (mode === 'sign-up') setNewRecoveryKey(await session.register(email, password, inviteCode));
     } catch (error) {
       setMessage(describeError(error));
     } finally {
@@ -45,116 +98,26 @@ export default function SignInScreen() {
     }
   };
 
-  const submitCredentials = (mode: 'sign-in' | 'sign-up') =>
-    run(async () => {
-      const emailAddress = email.trim();
-      if (mode === 'sign-in') {
-        const result = await signIn.password({ emailAddress, password });
-        if (result.error) throw result.error;
-        if (signIn.status === 'needs_client_trust' || signIn.status === 'needs_second_factor') {
-          const sent = await signIn.mfa.sendEmailCode();
-          if (sent.error) throw sent.error;
-          setStep({ kind: 'code', flow: 'device-trust', email: emailAddress });
-          return;
-        }
-        if (signIn.status !== 'complete') throw new Error(`Sign-in needs more steps (${signIn.status}).`);
-        const finalized = await signIn.finalize();
-        if (finalized.error) throw finalized.error;
-      } else {
-        const result = await signUp.password({ emailAddress, password });
-        if (result.error) throw result.error;
-        const sent = await signUp.verifications.sendEmailCode();
-        if (sent.error) throw sent.error;
-        setStep({ kind: 'code', flow: 'sign-up', email: emailAddress });
-      }
-    });
+  const action = { 'sign-in': 'Sign in', 'sign-up': 'Create account', recover: 'Set new password' }[mode];
 
-  const verifyCode = () =>
-    run(async () => {
-      if (step.kind !== 'code') return;
-      if (step.flow === 'sign-up') {
-        const verified = await signUp.verifications.verifyEmailCode({ code: code.trim() });
-        if (verified.error) throw verified.error;
-        if (signUp.status !== 'complete') {
-          throw new Error(`Sign-up needs: ${signUp.missingFields.join(', ') || signUp.status}.`);
-        }
-        const finalized = await signUp.finalize();
-        if (finalized.error) throw finalized.error;
-      } else {
-        const verified = await signIn.mfa.verifyEmailCode({ code: code.trim() });
-        if (verified.error) throw verified.error;
-        if (signIn.status !== 'complete') throw new Error(`Sign-in needs more steps (${signIn.status}).`);
-        const finalized = await signIn.finalize();
-        if (finalized.error) throw finalized.error;
-      }
-    });
-
-  if (step.kind === 'code') {
-    return (
-      <Screen
-        footer={
-          <>
-            <Button
-              label={busy ? 'Checking…' : 'Continue'}
-              disabled={busy || code.trim().length < 6}
-              onPress={verifyCode}
-            />
-            <Button
-              label="Back"
-              variant="secondary"
-              onPress={() => {
-                setStep({ kind: 'credentials', mode: step.flow === 'sign-up' ? 'sign-up' : 'sign-in' });
-                setCode('');
-              }}
-            />
-          </>
-        }>
-        <ThemedText type="subtitle">Check your email</ThemedText>
-        <ThemedText themeColor="textSecondary">
-          {step.flow === 'sign-up'
-            ? `We sent a 6-digit code to ${step.email} to confirm it's yours.`
-            : `This is a new device, so we sent a 6-digit code to ${step.email}.`}
-        </ThemedText>
-        <TextField
-          label="Code"
-          value={code}
-          onChangeText={setCode}
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          maxLength={6}
-          autoFocus
-          style={styles.code}
-        />
-        {message && <ThemedText accessibilityLiveRegion="polite">{message}</ThemedText>}
-      </Screen>
-    );
-  }
-
-  const signingUp = step.mode === 'sign-up';
   return (
     <Screen
       scroll
       footer={
         <>
+          <Button label={busy ? 'One moment…' : action} disabled={busy || !ready} onPress={submit} />
           <Button
-            label={busy ? 'One moment…' : signingUp ? 'Create account' : 'Sign in'}
-            disabled={busy || !email.includes('@') || password.length === 0}
-            onPress={() => submitCredentials(step.mode)}
-          />
-          <Button
-            label={signingUp ? 'I already have an account' : 'Create an account'}
+            label={mode === 'sign-in' ? 'I have an invite' : 'Back to sign-in'}
             variant="secondary"
-            onPress={() => {
-              setMessage(null);
-              setStep({ kind: 'credentials', mode: signingUp ? 'sign-in' : 'sign-up' });
-            }}
+            onPress={() => switchTo(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
           />
         </>
       }>
       <ThemedText type="title">{APP_NAME}</ThemedText>
       <ThemedText themeColor="textSecondary">
-        Plan what you spend, see what you actually spend, and keep to 50/30/20.
+        {mode === 'recover'
+          ? 'Enter your Recovery Key to choose a new password. Your data stays as it is.'
+          : 'Plan what you spend, see what you actually spend, and keep to 50/30/20.'}
       </ThemedText>
       <TextField
         label="Email"
@@ -166,38 +129,63 @@ export default function SignInScreen() {
         autoComplete="email"
         autoCorrect={false}
       />
+      {mode === 'sign-up' && (
+        <TextField
+          label="Invite code"
+          value={inviteCode}
+          onChangeText={setInviteCode}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      )}
+      {mode === 'recover' && (
+        <TextField
+          label="Recovery Key"
+          value={recoveryKey}
+          onChangeText={setRecoveryKey}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="XXXX-XXXX-…"
+        />
+      )}
       <TextField
-        label="Password"
+        label={mode === 'recover' ? 'New password' : 'Password'}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoCapitalize="none"
-        autoComplete={signingUp ? 'new-password' : 'current-password'}
-        hint={signingUp ? 'At least 15 characters. A short sentence works well.' : undefined}
+        autoComplete={needsNewPassword ? 'new-password' : 'current-password'}
+        hint={needsNewPassword ? `At least ${MIN_PASSWORD_LENGTH} characters. A short sentence works well.` : undefined}
       />
-      {!signingUp && FORGOT_PASSWORD_URL && (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => void WebBrowser.openBrowserAsync(FORGOT_PASSWORD_URL)}
-          style={styles.link}>
+      {needsNewPassword && (
+        <TextField
+          label="Password again"
+          value={confirmation}
+          onChangeText={setConfirmation}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="new-password"
+          error={problem ?? undefined}
+        />
+      )}
+      {mode === 'sign-in' && (
+        <Pressable accessibilityRole="button" onPress={() => switchTo('recover')} style={styles.link}>
           <ThemedText type="smallBold" themeColor="textSecondary">
-            Forgot password? Reset it on our sign-in page, then come back here.
+            Forgot your password? Use your Recovery Key.
           </ThemedText>
         </Pressable>
+      )}
+      {busy && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Deriving your key from the password takes a second or two.
+        </ThemedText>
       )}
       {message && <ThemedText accessibilityLiveRegion="polite">{message}</ThemedText>}
     </Screen>
   );
 }
 
-function describeError(error: unknown): string {
-  if (isClerkAPIResponseError(error)) {
-    return error.errors[0]?.longMessage ?? error.errors[0]?.message ?? error.message;
-  }
-  return error instanceof Error ? error.message : 'Something went wrong. Try again.';
-}
-
 const styles = StyleSheet.create({
-  code: { fontSize: 28, letterSpacing: 8, textAlign: 'center' },
+  recoveryKey: { fontFamily: 'monospace', fontSize: 20, lineHeight: 32, textAlign: 'center' },
   link: { minHeight: 48, justifyContent: 'center' },
 });

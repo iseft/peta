@@ -25,6 +25,8 @@ export const budgetItemSchema = z.object({
   recurrence: recurrenceSchema.nullable(),
   startDate: dateOnlySchema,
   endDate: dateOnlySchema.nullable(),
+  // Default Currency per unit of `currency` on startDate (ADR 0002).
+  rateToDefault: z.number().positive(),
 });
 export type BudgetItemDTO = z.infer<typeof budgetItemSchema>;
 

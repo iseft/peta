@@ -1,65 +1,55 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { verifyToken } from '@clerk/backend';
-import { AuthStrategyEnum } from '../models/auth-strategy.enum';
 import { AuthGuard } from './auth.guard';
-import { ClerkUserAuthGuard } from './clerk-user-auth.guard';
-
-jest.mock('@clerk/backend', () => ({ verifyToken: jest.fn() }));
 
 function buildContext(request: Record<string, unknown>): ExecutionContext {
   return {
     getHandler: () => undefined,
     getClass: () => undefined,
     switchToHttp: () => ({ getRequest: () => request }),
-  } as any;
+  } as unknown as ExecutionContext;
 }
 
 describe('AuthGuard', () => {
   let reflector: { getAllAndOverride: jest.Mock };
+  let getSession: jest.Mock;
   let guard: AuthGuard;
 
   beforeEach(() => {
     reflector = { getAllAndOverride: jest.fn() };
-    const userAuthGuard = new ClerkUserAuthGuard({
-      clerkSecretKey: 'sk_test_1',
-    } as any);
-    guard = new AuthGuard(reflector as unknown as Reflector, userAuthGuard);
+    getSession = jest.fn();
+    guard = new AuthGuard(
+      reflector as unknown as Reflector,
+      {
+        api: { getSession },
+      } as never,
+    );
   });
 
-  it('lets a public route through without a token', async () => {
-    reflector.getAllAndOverride.mockReturnValue(AuthStrategyEnum.NONE);
+  it('lets a public route through without a session', async () => {
+    reflector.getAllAndOverride.mockReturnValue(true);
 
     await expect(
       guard.canActivate(buildContext({ headers: {} })),
     ).resolves.toBe(true);
+    expect(getSession).not.toHaveBeenCalled();
   });
 
-  it('refuses an undecorated route without a token', async () => {
-    reflector.getAllAndOverride.mockReturnValue(undefined);
+  it('refuses an undecorated route without a session', async () => {
+    getSession.mockResolvedValue(null);
 
     await expect(
       guard.canActivate(buildContext({ headers: {} })),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('puts the Clerk user id on the request for a valid token', async () => {
-    reflector.getAllAndOverride.mockReturnValue(undefined);
-    (verifyToken as jest.Mock).mockResolvedValue({ sub: 'user_123' });
-    const request = { headers: { authorization: 'Bearer valid-token' } };
+  it('puts the user id on the request for a valid session', async () => {
+    getSession.mockResolvedValue({ user: { id: 'user-1' } });
+    const request = { headers: { cookie: 'peta.session_token=abc' } };
 
     await expect(guard.canActivate(buildContext(request))).resolves.toBe(true);
-    expect(request).toHaveProperty('clerkUserId', 'user_123');
-  });
-
-  it('refuses a token Clerk rejects', async () => {
-    reflector.getAllAndOverride.mockReturnValue(undefined);
-    (verifyToken as jest.Mock).mockRejectedValue(new Error('expired'));
-
-    await expect(
-      guard.canActivate(
-        buildContext({ headers: { authorization: 'Bearer bad-token' } }),
-      ),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(request).toHaveProperty('userId', 'user-1');
+    const headers = getSession.mock.calls[0][0].headers as Headers;
+    expect(headers.get('cookie')).toBe('peta.session_token=abc');
   });
 });

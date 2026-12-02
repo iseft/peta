@@ -5,7 +5,6 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { Response } from 'express';
 import { Prisma } from '@db';
 
@@ -40,7 +39,6 @@ export class PrismaClientExceptionFilter implements ExceptionFilter {
           `Unhandled Prisma error: ${exception.code}`,
           exception,
         );
-        Sentry.captureException(exception);
       }
     }
 

@@ -17,8 +17,12 @@ export class AppConfigService {
     return this.configService.getOrThrow<string>('DATABASE_URL');
   }
 
-  get clerkSecretKey(): string {
-    return this.configService.getOrThrow<string>('CLERK_SECRET_KEY');
+  get authSecret(): string {
+    return this.configService.getOrThrow<string>('BETTER_AUTH_SECRET');
+  }
+
+  get authUrl(): string {
+    return this.configService.getOrThrow<string>('BETTER_AUTH_URL');
   }
 
   get fxApiUrl(): string {

@@ -1,18 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type ExchangeRate } from '@db';
-import { parseDateOnly } from '../common/dates/date-only';
+import { parseDateOnly } from '@peta/shared';
 import { PrismaDbService } from '../prisma-db/prisma-db.service';
 
 @Injectable()
 export class ExchangeRatesRepository {
   constructor(private readonly prisma: PrismaDbService) {}
 
-  findExchangeRates(
-    date: string,
-    currencies: string[],
-  ): Promise<ExchangeRate[]> {
+  findExchangeRates(date: string): Promise<ExchangeRate[]> {
     return this.prisma.exchangeRate.findMany({
-      where: { date: parseDateOnly(date), currency: { in: currencies } },
+      where: { date: parseDateOnly(date) },
     });
   }
 

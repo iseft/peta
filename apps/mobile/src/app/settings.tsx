@@ -1,13 +1,10 @@
-import { isClerkAPIResponseError, useAuth, useUser } from '@clerk/expo';
-import type { ProfileDTO } from '@peta/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
-import { useDeleteAccount, useProfile, useUpdateProfile } from '@/api/queries';
+import { useProfile, useUpdateProfile, type Profile } from '@/api/queries';
+import { useSession } from '@/auth/session';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { QueryState } from '@/components/query-state';
@@ -15,10 +12,10 @@ import { Row } from '@/components/row';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { WEB_URL } from '@/config';
 import { isDateOnly, todayDateOnly } from '@/lib/dates';
-import { openFeedbackEmail } from '@/lib/feedback';
+import { describeError } from '@/lib/errors';
 import { moneyInputText, parseMoney } from '@/lib/money';
+import { passwordProblem } from '@/lib/passwords';
 
 export default function SettingsScreen() {
   const profile = useProfile();
@@ -32,12 +29,12 @@ export default function SettingsScreen() {
   return <SettingsForm profile={profile.data} />;
 }
 
-function SettingsForm({ profile }: { profile: ProfileDTO }) {
+function SettingsForm({ profile }: { profile: Profile }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { signOut } = useAuth();
+  const session = useSession();
   const updateProfile = useUpdateProfile();
-  const deleteAccount = useDeleteAccount();
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const currency = profile.defaultCurrency ?? 'EUR';
 
   const [name, setName] = useState(profile.name ?? '');
@@ -67,21 +64,32 @@ function SettingsForm({ profile }: { profile: ProfileDTO }) {
   };
 
   const leave = async () => {
-    await signOut();
-    queryClient.clear();
+    await session.signOut();
     router.dismissTo('/sign-in');
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await session.deleteAccount();
+      router.dismissTo('/sign-in');
+    } catch (error) {
+      setDeleteError(describeError(error));
+      setDeleting(false);
+    }
   };
 
   const confirmDelete = () =>
     Alert.alert(
       'Delete your account?',
-      'Your account and everything in it (plans, Subcategories, Payment Details, settings) are deleted from our server. This can’t be undone.',
+      'Your account and everything in it (plans, Subcategories, Payment Details, settings) are deleted from the server. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete account',
           style: 'destructive',
-          onPress: () => deleteAccount.mutate(undefined, { onSuccess: () => void leave() }),
+          onPress: () => void deleteAccount(),
         },
       ],
     );
@@ -163,51 +171,42 @@ function SettingsForm({ profile }: { profile: ProfileDTO }) {
 
       <ChangePassword />
 
-      <Card>
-        <Row title="Send feedback" onPress={() => void openFeedbackEmail()} />
-        <Row title="Privacy policy" onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)} />
-        <Row title="Terms" onPress={() => void Linking.openURL(`${WEB_URL}/terms`)} />
-      </Card>
-
       <View style={styles.actions}>
         <Button label="Sign out" variant="secondary" onPress={() => void leave()} />
         <Button
-          label={deleteAccount.isPending ? 'Deleting…' : 'Delete account'}
+          label={deleting ? 'Deleting…' : 'Delete account'}
           variant="secondary"
-          disabled={deleteAccount.isPending}
+          disabled={deleting}
           onPress={confirmDelete}
         />
-        {deleteAccount.error && (
-          <ThemedText>Couldn&apos;t delete the account: {deleteAccount.error.message}. Try again.</ThemedText>
+        {deleteError && (
+          <ThemedText>Couldn&apos;t delete the account: {deleteError}. Try again.</ThemedText>
         )}
       </View>
     </Screen>
   );
 }
 
-// The password lives in Clerk, never in our database.
+// The new password re-wraps the key to the data on the phone (ADR 0004).
+// Every other device is signed out.
 function ChangePassword() {
-  const { user } = useUser();
+  const session = useSession();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const problem = next ? passwordProblem(next, '') : null;
 
   const change = async () => {
-    if (!user) return;
     setBusy(true);
     setMessage(null);
     try {
-      await user.updatePassword({ currentPassword: current, newPassword: next });
+      await session.changePassword(current, next);
       setCurrent('');
       setNext('');
-      setMessage('Password changed.');
+      setMessage('Password changed. Other devices are signed out.');
     } catch (error) {
-      setMessage(
-        isClerkAPIResponseError(error)
-          ? (error.errors[0]?.longMessage ?? error.message)
-          : 'Could not change the password. Try again.',
-      );
+      setMessage(describeError(error));
     } finally {
       setBusy(false);
     }
@@ -229,12 +228,12 @@ function ChangePassword() {
         onChangeText={setNext}
         secureTextEntry
         autoComplete="new-password"
-        hint="At least 15 characters."
+        error={problem}
       />
       <Button
         label={busy ? 'Changing…' : 'Change password'}
         variant="secondary"
-        disabled={busy || !current || !next}
+        disabled={busy || !current || !next || problem !== null}
         onPress={() => void change()}
       />
       {message && <ThemedText accessibilityLiveRegion="polite">{message}</ThemedText>}

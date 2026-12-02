@@ -1,4 +1,6 @@
-import type { MonthlyBudgetDTO, SubcategoryDTO } from '@peta/shared';
+import type { MonthlyBudgetDTO } from '@peta/shared';
+
+import type { Subcategory } from '@/vault/vault-data';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -25,7 +27,7 @@ export default function MonthlyScreen() {
 
   const names = useMemo(() => {
     const categoryNames = new Map<string, string>();
-    const subcategories = new Map<string, SubcategoryDTO>();
+    const subcategories = new Map<string, Subcategory>();
     for (const category of categories.data ?? []) {
       categoryNames.set(category.id, category.name);
       for (const subcategory of category.subcategories) subcategories.set(subcategory.id, subcategory);
@@ -148,7 +150,7 @@ function MonthButton(props: { label: string; accessibilityLabel: string; onPress
 type CategorySectionProps = {
   category: MonthlyBudgetDTO['categories'][number];
   name: string;
-  subcategories: Map<string, SubcategoryDTO>;
+  subcategories: Map<string, Subcategory>;
   money: (amount: number) => string;
   onEdit: (budgetItemId: string) => void;
 };

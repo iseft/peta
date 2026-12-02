@@ -1,18 +1,19 @@
-import { useAuth } from '@clerk/expo';
 import { Redirect } from 'expo-router';
 
 import { useProfile } from '@/api/queries';
+import { useSession } from '@/auth/session';
 import { QueryState } from '@/components/query-state';
 import { Screen } from '@/components/screen';
 
-// Sign-in is required (ADR 0001), then onboarding sets the Default Currency
-// everything else is shown in.
+// Sign-in is required, then unlocking (ADR 0004), then onboarding sets the
+// Default Currency everything else is shown in.
 export default function Index() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const profile = useProfile(!!isSignedIn);
+  const { status } = useSession();
+  const profile = useProfile();
 
-  if (!isLoaded) return <Screen><QueryState error={null} onRetry={() => {}} /></Screen>;
-  if (!isSignedIn) return <Redirect href="/sign-in" />;
+  if (status === 'loading') return <Screen><QueryState error={null} onRetry={() => {}} /></Screen>;
+  if (status === 'signedOut') return <Redirect href="/sign-in" />;
+  if (status === 'locked') return <Redirect href="/unlock" />;
   if (!profile.data) {
     return (
       <Screen>

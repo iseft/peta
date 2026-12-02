@@ -1,0 +1,41 @@
+// End-to-end encryption (ADR 0004). Everything here is ciphertext or a hash:
+// the Data Key that decrypts a user's records never reaches the server.
+
+model Vault {
+  userId                 String @id
+  user                   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kdfVersion             Int
+  // The Data Key encrypted with a key derived from the user's password.
+  wrappedDataKey         String
+  // The Data Key encrypted with a key derived from the Recovery Key.
+  recoveryWrappedDataKey String
+  // SHA-256 of the Recovery Proof, which the app derives from the Recovery
+  // Key to prove it holds it without revealing it.
+  recoveryProofHash      Bytes
+  updatedAt              DateTime @updatedAt
+}
+
+// One per user-entered thing (profile, Payment Detail, Subcategory, Budget
+// Item, …): the server sees only its kind and size.
+model EncryptedRecord {
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Chosen by the app.
+  id            String   @db.Uuid
+  kind          String
+  schemaVersion Int
+  // Nonce followed by XChaCha20-Poly1305 ciphertext, base64.
+  ciphertext    String
+  updatedAt     DateTime @updatedAt
+
+  @@id([userId, id])
+}
+
+// Sign-up needs an unused invite. Only the code's hash is stored.
+model Invite {
+  codeHash     Bytes     @id
+  createdAt    DateTime  @default(now())
+  usedAt       DateTime?
+  usedByUserId String?
+  usedBy       User?     @relation(fields: [usedByUserId], references: [id], onDelete: SetNull)
+}

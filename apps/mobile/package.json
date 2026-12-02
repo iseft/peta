@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@clerk/expo": "^4.13.0",
+    "@better-auth/expo": "1.7.29",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/ui": "~58.0.20",
     "@peta/shared": "workspace:*",
-    "@sentry/react-native": "~8.28.0",
     "@tanstack/react-query": "^5.104.4",
+    "better-auth": "1.7.29",
     "expo": "~58.0.14",
     "expo-clipboard": "~58.0.3",
     "expo-constants": "~58.0.12",
@@ -31,6 +31,7 @@
     "react-dom": "19.3.0",
     "react-native": "0.88.0",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-libsodium": "1.7.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.10.1",
     "react-native-screens": "~4.30.0",
@@ -40,12 +41,14 @@
   },
   "devDependencies": {
     "@types/jest": "30.0.0",
+    "@types/libsodium-wrappers-sumo": "0.8.2",
     "@types/node": "22.17.1",
     "@types/react": "~19.3.0",
     "babel-preset-expo": "~58.0.17",
     "eslint": "9.33.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "30.0.5",
+    "libsodium-wrappers-sumo": "0.8.4",
     "ts-jest": "29.4.1",
     "typescript": "~6.0.3"
   },
@@ -66,7 +69,8 @@
       "<rootDir>/src/**/*.spec.ts"
     ],
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/src/$1"
+      "^@/(.*)$": "<rootDir>/src/$1",
+      "^react-native-libsodium$": "<rootDir>/test/libsodium-node.ts"
     }
   }
 }

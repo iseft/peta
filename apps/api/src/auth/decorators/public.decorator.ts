@@ -1,4 +1,6 @@
-import { AuthStrategyEnum } from '../models/auth-strategy.enum';
-import { SetAuthStrategy } from './set-auth-strategy.decorator';
+import { Reflector } from '@nestjs/core';
 
-export const Public = () => SetAuthStrategy(AuthStrategyEnum.NONE);
+// Opts a route out of the session check in AuthGuard.
+export const Public = Reflector.createDecorator<boolean>({
+  transform: () => true,
+});
