@@ -13,8 +13,8 @@
     "build": "pnpm run prisma:generate && nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
-    "dev": "dotenv -e .env -- nest start --watch",
-    "start:debug": "dotenv -e .env -- nest start --debug --watch",
+    "dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,test}/**/*.ts\" --fix",
     "type-check": "tsc -p tsconfig.json --noEmit",
@@ -22,11 +22,11 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "dotenv -e .env -- prisma migrate dev",
+    "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "postinstall": "pnpm run prisma:generate",
     "invite:create": "node dist/scripts/create-invite.js",
-    "invite:create:dev": "pnpm run build && dotenv -e .env -- node dist/scripts/create-invite.js"
+    "invite:create:dev": "pnpm run build && node dist/scripts/create-invite.js"
   },
   "dependencies": {
     "@better-auth/expo": "1.7.29",
@@ -53,7 +53,6 @@
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "22.17.1",
-    "dotenv-cli": "11.0.0",
     "eslint": "9.33.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-prettier": "5.5.4",
