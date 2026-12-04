@@ -6,7 +6,9 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev:backend": "pnpm --filter backend dev",
+    "dev:backend": "OP_VAULT=peta-development-api node scripts/op-run.mjs api -- pnpm --filter backend dev",
+    "prisma:migrate:backend": "OP_VAULT=peta-development-api node scripts/op-run.mjs api -- pnpm --filter backend prisma:migrate",
+    "invite:create:dev": "OP_VAULT=peta-development-api node scripts/op-run.mjs api -- pnpm --filter backend invite:create:dev",
     "build:shared": "pnpm --filter @peta/shared build",
     "build:backend": "pnpm --filter backend build",
     "start:backend": "pnpm --filter backend start:prod",
@@ -23,16 +25,18 @@
     "prepare": "husky",
     "prisma:deploy:backend": "pnpm --filter backend prisma:deploy",
     "postinstall": "pnpm run build:shared",
-    "env:pull": "bash scripts/env-pull.sh",
     "db:up": "docker compose up -d postgres",
     "dev:mobile": "pnpm --filter mobile start",
     "android": "pnpm --filter mobile android",
-    "build:android:release": "scripts/build-android-release.sh",
+    "build:android:release": "OP_VAULT=peta-release-mobile node scripts/op-run.mjs mobile -- scripts/build-android-release.sh",
     "test:mobile": "pnpm --filter mobile test",
     "lint:mobile": "pnpm --filter mobile lint",
-    "invite:create:dev": "pnpm --filter backend invite:create:dev"
+    "play": "OP_VAULT=peta-release-mobile node scripts/op-run.mjs mobile -- node scripts/play.mjs",
+    "railway:build:backend": "pnpm run build:backend",
+    "railway:predeploy:backend": "pnpm run prisma:deploy:backend"
   },
   "devDependencies": {
+    "@googleapis/androidpublisher": "^42.3.1",
     "husky": "^9.1.7",
     "railway": "^3.16.0"
   },
@@ -45,5 +49,8 @@
       "prisma",
       "unrs-resolver"
     ]
+  },
+  "dependencies": {
+    "@1password/sdk": "0.5.0"
   }
 }

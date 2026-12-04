@@ -7,24 +7,23 @@
 pnpm workspace monorepo (`apps/*`, `packages/*`). The API's package name is `backend` (dir `apps/api`). Node is pinned in `.nvmrc`: run `nvm use` first, tests refuse other majors.
 
 ```bash
-scripts/setup-wizard.sh      # One-time setup: 1Password vault "PETA", auth secret, Android signing key, Railway, Invites (re-runnable)
-pnpm run env:pull            # Copy apps/{api,mobile}/.env.example to .env (local development needs no secrets)
 pnpm run db:up               # Local Postgres on port 5435
-pnpm run dev:backend         # NestJS watch mode
+pnpm run dev:backend         # NestJS watch mode (secrets from 1Password, see below)
 pnpm run build:shared        # Rebuild packages/shared (required after any change to it)
-pnpm run invite:create:dev   # Print a local Invite code (production: see the wizard's last stage)
+pnpm run invite:create:dev   # Print a local Invite code (production: docs/mvp-spec.md, "Setup steps")
 pnpm run dev:mobile          # Metro for apps/mobile; the installed development build connects to it
 pnpm run android             # Build + install the Android development build, then start Metro (needs JAVA_HOME, see below)
-pnpm run build:android:release  # Signed .aab (Play internal testing) and .apk (adb install -r) in apps/mobile/build/. Bump expo.android.versionCode first
+pnpm run build:android:release  # .aab (Play internal testing) and .apk (adb install -r) in apps/mobile/build/, signed with the upload key from 1Password. Bump expo.android.versionCode first
+pnpm run play release        # Upload that .aab to Internal testing, notes from docs/store-listing/release-notes/<versionCode>.txt; also play status. Needs GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in peta-release-mobile
 pnpm run test                # shared → backend → mobile
 pnpm run lint
 pnpm run type-check
 cd apps/api && npx jest src/path/to/file.spec.ts       # Single test file
-cd apps/api && pnpm run prisma:migrate                 # Create + apply a migration
+pnpm run prisma:migrate:backend                        # Create + apply a migration
 cd apps/mobile && npx expo start                       # Also regenerates typed routes (.expo/types): run once after adding a screen, or type-check rejects its href
 ```
 
-Production secrets live only in the 1Password vault "PETA" and on Railway. Add variables to the `.env.example` templates (and to `app-config.schema.ts` for the API, which strips undeclared keys), never to the generated `.env`.
+No `.env` files for the API or release builds. Every command that needs configuration runs through `node scripts/op-run.mjs <api|mobile> -- <command>` with `OP_VAULT` naming `deployment/env/<vault>.env`: plain values as written, secrets as `op://<vault>/<NAME>/credential`, read from that vault in the 1Password **business** account (istvanfabian.1password.eu). Vaults: `peta-development-api` (local, dev secret only), `peta-production-api` (Railway), `peta-release-mobile` (upload key, Play service account). Locally op-run asks the 1Password app (Touch ID; needs Settings → Developer → "Integrate with other apps"); on Railway the backend has a read-only service account for its vault and holds only `OP_VAULT`, `OP_SERVICE_ACCOUNT_TOKEN` and `DATABASE_URL` (`deployment/railway/README.md`). Add a variable to the env file (and to `app-config.schema.ts`, which strips undeclared keys); a new secret also needs its item: `node scripts/op-provision-vault.mjs <vault>`. The only `.env` is an optional `apps/mobile/.env` with `EXPO_PUBLIC_API_URL=http://10.0.2.2:3000/api`, to point a development build at the local API.
 
 ## Architecture
 
@@ -36,8 +35,8 @@ Production secrets live only in the 1Password vault "PETA" and on Railway. Add v
   - `exchange-rates/`: caches the ECB's daily rates (Frankfurter API) and serves a whole day at a time.
   - `legal/`: the privacy policy and account-deletion pages Google Play links to (`/api/legal/privacy`, `/api/legal/delete-account`). Keep them true to ADR 0004.
 - `packages/shared/` (`@peta/shared`): `APP_NAME` (the display name, also in `apps/mobile/app.json`), zod schemas for API bodies and for each record kind (`records/records.ts`, with `RECORD_SCHEMA_VERSIONS`: bump one when its fields change and upgrade old records in the app), the fixed Categories, and the pure calculations the app runs (`budget/monthly-budget.ts`, `budget/budget-item-edit.ts`, `money/convert.ts`). Money is integer minor units with ISO 4217 exponents from `currencyExponent`, never from `Intl`; dates are `"YYYY-MM-DD"` strings. Every Budget Item stores its own rate to the Default Currency (ADR 0002).
-- `apps/mobile/` (package `mobile`): Expo SDK 58 with Expo Router (`src/app/`), no local database (ADR 0001). `auth/session.tsx` owns sign-in, registration, the Recovery Key (re-asked until confirmed saved), unlocking (fingerprint/PIN via SecureStore, or the password) and sign-out; `crypto/vault-crypto.ts` holds the key hierarchy (tests run it on libsodium's WebAssembly build); `vault/vault-data.ts` decrypts; `api/queries.ts` exposes TanStack Query hooks that read the decrypted records and write encrypted batches. Decrypted data stays in memory. Config comes from `apps/mobile/.env` (`EXPO_PUBLIC_API_URL`, the emulator's address); `build:android:release` overrides it with the Railway URL from 1Password. Builds use Android Studio's bundled JDK: `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME="$HOME/Library/Android/sdk"`. Restart Metro after installing packages.
-- `.railway/railway.ts`: Railway infrastructure as code (services, build/start/pre-deploy/health check). Variables are unmanaged: set them with `railway variable set` from 1Password, never in this file. Change infra with `railway config plan`, then `railway config apply`; a service missing from the file gets deleted on apply.
+- `apps/mobile/` (package `mobile`): Expo SDK 58 with Expo Router (`src/app/`), no local database (ADR 0001). `auth/session.tsx` owns sign-in, registration, the Recovery Key (re-asked until confirmed saved), unlocking (fingerprint/PIN via SecureStore, or the password) and sign-out; `crypto/vault-crypto.ts` holds the key hierarchy (tests run it on libsodium's WebAssembly build); `vault/vault-data.ts` decrypts; `api/queries.ts` exposes TanStack Query hooks that read the decrypted records and write encrypted batches. Decrypted data stays in memory. `EXPO_PUBLIC_API_URL` defaults to the production API (`src/config.ts`); `apps/mobile/.env` overrides it for local development, and release builds take it from `deployment/env/peta-release-mobile.env`. Builds use Android Studio's bundled JDK: `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ANDROID_HOME="$HOME/Library/Android/sdk"`. Restart Metro after installing packages.
+- `.railway/railway.ts`: Railway infrastructure as code (services, build/start/pre-deploy/health check). Build, pre-deploy and start run through `op-run`; variables are unmanaged and limited to `OP_VAULT`, `OP_SERVICE_ACCOUNT_TOKEN` and the `DATABASE_URL` reference. Change infra with `railway config plan`, then `railway config apply`; a service missing from the file gets deleted on apply.
 
 ### Backend conventions
 

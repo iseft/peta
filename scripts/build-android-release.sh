@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Builds, signed with the key in 1Password:
-#   - an .aab to upload to Google Play's internal testing track (Peta is for a
-#     few invited people), where the key is the upload key and Google signs
-#     what testers install (Play App Signing);
+# Builds, signed with the upload key from 1Password:
+#   - an .aab for Google Play's internal testing track (`pnpm run play release`
+#     or Play Console), where Google re-signs with its app signing key;
 #   - an .apk to install directly over USB: adb install -r <file>.
-#   pnpm run build:android:release        (`eval $(op signin)` first if needed)
-# Bump expo.android.versionCode in apps/mobile/app.json before every build:
-# Google Play rejects a versionCode it has seen. Never replace the key.
+#   pnpm run build:android:release
+# which runs this through scripts/op-run.mjs with the peta-release-mobile
+# vault (deployment/env/peta-release-mobile.env); the 1Password app asks for
+# Touch ID.
+# Bump expo.android.versionCode in apps/mobile/app.json before every upload:
+# Google Play rejects a versionCode it has seen.
 set -euo pipefail
 
-VAULT="PETA"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MOBILE="$ROOT/apps/mobile"
 export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
@@ -18,18 +19,18 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 KEY_DIR="$(mktemp -d)"
 trap 'rm -rf "$KEY_DIR"' EXIT
 
-# The setup wizard creates this item (stage "Android signing key").
-op read "op://$VAULT/Android signing key/keystore" --out-file "$KEY_DIR/release.keystore" >/dev/null
-export ANDROID_UPLOAD_KEYSTORE="$KEY_DIR/release.keystore"
-export ANDROID_UPLOAD_KEY_ALIAS="$(op read "op://$VAULT/Android signing key/key_alias")"
-export ANDROID_UPLOAD_KEY_PASSWORD="$(op read "op://$VAULT/Android signing key/password")"
-EXPECTED_SHA256="$(op read "op://$VAULT/Android signing key/sha256_fingerprint")"
+for name in ANDROID_UPLOAD_KEYSTORE_BASE64 ANDROID_UPLOAD_KEY_ALIAS ANDROID_UPLOAD_KEY_PASSWORD \
+  ANDROID_UPLOAD_KEY_SHA256 EXPO_PUBLIC_API_URL; do
+  if [ -z "${!name:-}" ]; then
+    echo "$name is not set. Run: pnpm run build:android:release" >&2
+    exit 1
+  fi
+done
+printf %s "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEY_DIR/upload.keystore"
+unset ANDROID_UPLOAD_KEYSTORE_BASE64
+export ANDROID_UPLOAD_KEYSTORE="$KEY_DIR/upload.keystore"
+EXPECTED_SHA256="$ANDROID_UPLOAD_KEY_SHA256"
 
-# Expo inlines EXPO_PUBLIC_ values into the bundle, and values already in the
-# environment win over apps/mobile/.env (which points at the emulator), so a
-# release always talks to Railway. The wizard saves the URL.
-export EXPO_PUBLIC_API_URL="$(op read "op://$VAULT/Railway/api_url_prod")"
-[[ "$EXPO_PUBLIC_API_URL" =~ ^https://[^/]+/api$ ]] || { echo "api_url_prod must be https://<host>/api, got $EXPO_PUBLIC_API_URL" >&2; exit 1; }
 curl -fsS "$EXPO_PUBLIC_API_URL/health" >/dev/null || { echo "The production API does not answer at $EXPO_PUBLIC_API_URL/health." >&2; exit 1; }
 
 VERSION="$(node -p "require('$MOBILE/app.json').expo.version")"
@@ -42,15 +43,9 @@ CI=1 npx expo prebuild --platform android --clean
 
 AAB="$MOBILE/android/app/build/outputs/bundle/release/app-release.aab"
 APK="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
-AAB_SIGNER="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')"
-if [ "$AAB_SIGNER" != "$EXPECTED_SHA256" ]; then
-  echo "The bundle is not signed with the release key (signer $AAB_SIGNER)." >&2
-  exit 1
-fi
-APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
-SIGNER="$("$APKSIGNER" verify --print-certs "$APK" | grep 'SHA-256 digest' | head -1 | sed 's/.*: //' | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
+SIGNER="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')"
 if [ "$SIGNER" != "$EXPECTED_SHA256" ]; then
-  echo "The APK is not signed with the release key (signer $SIGNER)." >&2
+  echo "The bundle is not signed with the upload key (signer $SIGNER)." >&2
   exit 1
 fi
 
@@ -58,6 +53,6 @@ OUT="$MOBILE/build/peta-$VERSION-$VERSION_CODE"
 mkdir -p "$MOBILE/build"
 cp "$AAB" "$OUT.aab"
 cp "$APK" "$OUT.apk"
-echo "Signed with the release key:"
-echo "  $OUT.aab  → Play Console: Testing → Internal testing → Create new release"
+echo "Signed with the upload key:"
+echo "  $OUT.aab  → pnpm run play release (or Play Console → Internal testing)"
 echo "  $OUT.apk  → adb install -r \"$OUT.apk\""

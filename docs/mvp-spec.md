@@ -49,5 +49,7 @@ Wishlist and Envelopes, Savings Goals, receipt recognition, Excel import, househ
 
 ## Setup steps that need you
 
-- `eval $(op signin)`, then `scripts/setup-wizard.sh`: auth secret, Android signing key, Railway, Google Play internal testing, first Invites.
+- Railway and 1Password are set up (`deployment/railway/README.md`).
+- Google Play: create the app, internal testing track, testers list, privacy policy URL, Data safety.
+- First Invites: `railway ssh --service backend -- node scripts/op-run.mjs api -- pnpm --filter backend invite:create`.
 - `pnpm run build:android:release`: upload the `.aab` to internal testing (or `adb install -r` the `.apk`).
