@@ -1,6 +1,6 @@
 # End-to-end encryption: the server stores ciphertext it cannot read
 
-Peta is shared by a few invited friends, and nobody but each user may read their finances: not the other users, not whoever runs the server (the operator included), not Railway, not someone holding a database dump. So every value a user enters is encrypted on the phone, and the server only stores and returns ciphertext.
+Teresa is shared by a few invited friends, and nobody but each user may read their finances: not the other users, not whoever runs the server (the operator included), not Railway, not someone holding a database dump. So every value a user enters is encrypted on the phone, and the server only stores and returns ciphertext.
 
 ## Keys
 

@@ -3,7 +3,7 @@ import type {
   RecurrenceUnit,
   SupportedCurrency,
   UpdateBudgetItemDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';

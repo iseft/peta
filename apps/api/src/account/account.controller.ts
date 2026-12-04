@@ -21,7 +21,7 @@ import {
   type RegisterDTO,
   type ReplaceRecoveryKeyDTO,
   type VaultDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import { Public } from '../auth/decorators/public.decorator';
 import { UserId } from '../auth/decorators/user-id.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';

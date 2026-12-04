@@ -1,5 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import { dateOnlySchema, type ExchangeRatesDTO } from '@peta/shared';
+import { dateOnlySchema, type ExchangeRatesDTO } from '@teresa/shared';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { ExchangeRatesService } from './exchange-rates.service';
 

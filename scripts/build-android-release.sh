@@ -4,8 +4,8 @@
 #     or Play Console), where Google re-signs with its app signing key;
 #   - an .apk to install directly over USB: adb install -r <file>.
 #   pnpm run build:android:release
-# which runs this through scripts/op-run.mjs with the peta-release-mobile
-# vault (deployment/env/peta-release-mobile.env); the 1Password app asks for
+# which runs this through scripts/op-run.mjs with the teresa-release-mobile
+# vault (deployment/env/teresa-release-mobile.env); the 1Password app asks for
 # Touch ID.
 # Bump expo.android.versionCode in apps/mobile/app.json before every upload:
 # Google Play rejects a versionCode it has seen.
@@ -49,7 +49,7 @@ if [ "$SIGNER" != "$EXPECTED_SHA256" ]; then
   exit 1
 fi
 
-OUT="$MOBILE/build/peta-$VERSION-$VERSION_CODE"
+OUT="$MOBILE/build/teresa-$VERSION-$VERSION_CODE"
 mkdir -p "$MOBILE/build"
 cp "$AAB" "$OUT.aab"
 cp "$APK" "$OUT.apk"

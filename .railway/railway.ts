@@ -10,7 +10,7 @@ export default defineRailway(() => {
   Postgres.networking = { privateNetworkEndpoint: "postgres" };
   const postgresVolume = volume("postgres-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "europe-west4-drams3a", sizeMB: 50000 });
   const backend = service("backend", {
-    source: github("iseft/peta", { branch: "main", checkSuites: false }),
+    source: github("iseft/teresa", { branch: "main", checkSuites: false }),
     build: { buildEnvironment: "V3", builder: "RAILPACK", buildCommand: "node scripts/op-run.mjs api -- pnpm run railway:build:backend" },
     start: "node scripts/op-run.mjs api -- pnpm run start:backend",
     preDeploy: "node scripts/op-run.mjs api -- pnpm run railway:predeploy:backend",
@@ -19,7 +19,7 @@ export default defineRailway(() => {
     replicas: { "europe-west4-drams3a": 1 },
   });
 
-  return project("peta", {
+  return project("teresa", {
     variables: { managed: false },
     resources: [backend, Postgres, postgresVolume],
   });

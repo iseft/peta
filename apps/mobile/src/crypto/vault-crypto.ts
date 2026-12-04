@@ -69,7 +69,7 @@ export function derivePasswordKeys(
   if (!params) throw new Error(`Unknown key derivation version ${kdfVersion}`);
   const salt = sodium.crypto_generichash(
     sodium.crypto_pwhash_SALTBYTES,
-    `peta:${normalizeEmail(email)}`,
+    `teresa:${normalizeEmail(email)}`,
     null,
   );
   const masterKey = sodium.crypto_pwhash(
@@ -81,15 +81,16 @@ export function derivePasswordKeys(
     sodium.crypto_pwhash_ALG_ARGON2ID13,
   );
   return {
-    authHash: toBase64(sodium.crypto_kdf_derive_from_key(KEY_BYTES, 1, 'peta_aut', masterKey)),
-    wrappingKey: sodium.crypto_kdf_derive_from_key(KEY_BYTES, 2, 'peta_wrp', masterKey),
+    authHash: toBase64(sodium.crypto_kdf_derive_from_key(KEY_BYTES, 1, 'teresaah', masterKey)),
+    wrappingKey: sodium.crypto_kdf_derive_from_key(KEY_BYTES, 2, 'teresawk', masterKey),
   };
 }
 
+// crypto_kdf contexts are exactly 8 bytes: "teresa" plus the key's initials.
 function deriveRecoveryKeys(recoveryKey: Uint8Array): RecoveryKeys {
   return {
-    recoveryProof: toBase64(sodium.crypto_kdf_derive_from_key(KEY_BYTES, 1, 'peta_rpf', recoveryKey)),
-    wrappingKey: sodium.crypto_kdf_derive_from_key(KEY_BYTES, 2, 'peta_rwk', recoveryKey),
+    recoveryProof: toBase64(sodium.crypto_kdf_derive_from_key(KEY_BYTES, 1, 'teresarp', recoveryKey)),
+    wrappingKey: sodium.crypto_kdf_derive_from_key(KEY_BYTES, 2, 'teresarw', recoveryKey),
   };
 }
 
@@ -99,7 +100,7 @@ export function recoveryKeysFromText(text: string): RecoveryKeys | null {
   return bytes ? deriveRecoveryKeys(bytes) : null;
 }
 
-const WRAP_LABEL = 'peta:data-key';
+const WRAP_LABEL = 'teresa:data-key';
 
 export function wrapKey(key: Uint8Array, wrappingKey: Uint8Array): string {
   const nonce = sodium.randombytes_buf(sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
@@ -165,7 +166,7 @@ export interface RecordHeader {
 // The header is authenticated with the ciphertext, so the server cannot pass
 // off one record's contents as another's, or as a different kind.
 function recordLabel(header: RecordHeader): string {
-  return `peta:record:${header.id}:${header.kind}:${header.schemaVersion}`;
+  return `teresa:record:${header.id}:${header.kind}:${header.schemaVersion}`;
 }
 
 export function encryptRecord(dataKey: Uint8Array, header: RecordHeader, data: unknown): string {

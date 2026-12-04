@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { EncryptedRecordDTO, RecordsBatchDTO } from '@peta/shared';
+import type { EncryptedRecordDTO, RecordsBatchDTO } from '@teresa/shared';
 import { ValidationError } from '../common/exceptions/validation-error';
 import { RecordsRepository } from './records.repository';
 

@@ -1,4 +1,4 @@
-import type { SupportedCurrency } from '@peta/shared';
+import type { SupportedCurrency } from '@teresa/shared';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 

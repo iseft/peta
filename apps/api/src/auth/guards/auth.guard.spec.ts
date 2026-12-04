@@ -45,11 +45,11 @@ describe('AuthGuard', () => {
 
   it('puts the user id on the request for a valid session', async () => {
     getSession.mockResolvedValue({ user: { id: 'user-1' } });
-    const request = { headers: { cookie: 'peta.session_token=abc' } };
+    const request = { headers: { cookie: 'teresa.session_token=abc' } };
 
     await expect(guard.canActivate(buildContext(request))).resolves.toBe(true);
     expect(request).toHaveProperty('userId', 'user-1');
     const headers = getSession.mock.calls[0][0].headers as Headers;
-    expect(headers.get('cookie')).toBe('peta.session_token=abc');
+    expect(headers.get('cookie')).toBe('teresa.session_token=abc');
   });
 });

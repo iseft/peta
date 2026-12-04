@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { HealthStatusDTO } from '@peta/shared';
+import type { HealthStatusDTO } from '@teresa/shared';
 import { HealthRepository } from './health.repository';
 
 @Injectable()

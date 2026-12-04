@@ -1,4 +1,4 @@
-import type { RecurrenceDTO } from '@peta/shared';
+import type { RecurrenceDTO } from '@teresa/shared';
 
 const UNIT_NAMES = {
   WEEK: ['week', 'weeks'],

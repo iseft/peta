@@ -1,6 +1,6 @@
 // Google Play Developer API: releases and the store listing from the repo,
 // instead of clicking through Play Console. Runs through op-run with the
-// peta-release-mobile vault, which holds the service account's key:
+// teresa-release-mobile vault, which holds the service account's key:
 //
 //   pnpm run play status                         tracks and their releases
 //   pnpm run play release [--track internal]     upload this build's .aab (app.json's versionCode)
@@ -123,7 +123,7 @@ async function release() {
   if (!TRACKS.includes(track)) fail(`--track must be one of ${TRACKS.join(', ')}`);
   if (track === 'production') requireYes('A production release');
   const versionCode = APP.android.versionCode;
-  const aab = join(ROOT, 'apps', 'mobile', 'build', `peta-${APP.version}-${versionCode}.aab`);
+  const aab = join(ROOT, 'apps', 'mobile', 'build', `teresa-${APP.version}-${versionCode}.aab`);
   if (!existsSync(aab)) fail(`${aab} is missing. Run: pnpm run build:android:release`);
   const notes = readReleaseNotes(versionCode);
   if (!notes) console.warn(`No release notes: docs/store-listing/release-notes/${versionCode}.txt is missing.`);

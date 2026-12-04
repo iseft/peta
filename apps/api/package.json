@@ -7,7 +7,7 @@
     "schema": "prisma/schema"
   },
   "scripts": {
-    "build-shared-deps": "pnpm --filter @peta/shared build",
+    "build-shared-deps": "pnpm --filter @teresa/shared build",
     "predev": "pnpm run build-shared-deps",
     "prebuild": "pnpm run build-shared-deps",
     "build": "pnpm run prisma:generate && nest build",
@@ -35,7 +35,7 @@
     "@nestjs/core": "11.1.6",
     "@nestjs/platform-express": "11.1.6",
     "@nestjs/throttler": "6.5.0",
-    "@peta/shared": "workspace:*",
+    "@teresa/shared": "workspace:*",
     "@prisma/client": "6.13.0",
     "better-auth": "1.7.29",
     "express": "^5.1.0",

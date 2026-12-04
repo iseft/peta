@@ -1,4 +1,4 @@
-import { APP_NAME } from '@peta/shared';
+import { APP_NAME } from '@teresa/shared';
 
 // The two pages Google Play asks for (privacy policy, account deletion), served
 // by the API so they need no website or domain. Keep them true to ADR 0004.

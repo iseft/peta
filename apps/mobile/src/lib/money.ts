@@ -1,4 +1,4 @@
-import { currencyExponent } from '@peta/shared';
+import { currencyExponent } from '@teresa/shared';
 
 export function formatMoney(amountMinor: number, currency: string): string {
   const exponent = currencyExponent(currency);
