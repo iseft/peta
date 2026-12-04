@@ -52,4 +52,4 @@ Wishlist and Envelopes, Savings Goals, receipt recognition, Excel import, househ
 - Railway and 1Password are set up (`deployment/railway/README.md`).
 - Google Play: create the app, internal testing track, testers list, privacy policy URL, Data safety.
 - First Invites: `railway ssh --service backend -- node scripts/op-run.mjs api -- pnpm --filter backend invite:create`.
-- `pnpm run build:android:release`: upload the `.aab` to internal testing (or `adb install -r` the `.apk`).
+- Each release: bump `expo.android.versionCode`, add `docs/store-listing/release-notes/<versionCode>.txt`, `pnpm run build:android:release`, then `pnpm run play release`.
