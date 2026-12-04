@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Builds, signed with the upload key from 1Password:
-#   - an .aab for Google Play's internal testing track (`pnpm run play release`
-#     or Play Console), where Google re-signs with its app signing key;
-#   - an .apk to install directly over USB: adb install -r <file>.
+# Builds the Google Play upload bundle (.aab), signed with the upload key from
+# 1Password; Google re-signs it with its app signing key. Upload it with
+# `pnpm run play release` (internal testing). Testers install from Play only.
 #   pnpm run build:android:release
 # which runs this through scripts/op-run.mjs with the teresa-release-mobile
 # vault (deployment/env/teresa-release-mobile.env); the 1Password app asks for
@@ -39,10 +38,9 @@ echo "Building $VERSION ($VERSION_CODE)…"
 
 cd "$MOBILE"
 CI=1 npx expo prebuild --platform android --clean
-(cd android && ./gradlew bundleRelease assembleRelease)
+(cd android && ./gradlew bundleRelease)
 
 AAB="$MOBILE/android/app/build/outputs/bundle/release/app-release.aab"
-APK="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
 SIGNER="$("$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')"
 if [ "$SIGNER" != "$EXPECTED_SHA256" ]; then
   echo "The bundle is not signed with the upload key (signer $SIGNER)." >&2
@@ -52,7 +50,5 @@ fi
 OUT="$MOBILE/build/teresa-$VERSION-$VERSION_CODE"
 mkdir -p "$MOBILE/build"
 cp "$AAB" "$OUT.aab"
-cp "$APK" "$OUT.apk"
-echo "Signed with the upload key:"
-echo "  $OUT.aab  → pnpm run play release (or Play Console → Internal testing)"
-echo "  $OUT.apk  → adb install -r \"$OUT.apk\""
+echo "Signed with the upload key: $OUT.aab"
+echo "Next: pnpm run play release"

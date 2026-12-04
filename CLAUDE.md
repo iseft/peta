@@ -13,8 +13,8 @@ pnpm run build:shared        # Rebuild packages/shared (required after any chang
 pnpm run invite:create:dev   # Print a local Invite code (production: docs/mvp-spec.md, "Setup steps")
 pnpm run dev:mobile          # Metro for apps/mobile; the installed development build connects to it
 pnpm run android             # Build + install the Android development build, then start Metro (needs JAVA_HOME, see below)
-pnpm run build:android:release  # .aab (Play internal testing) and .apk (adb install -r) in apps/mobile/build/, signed with the upload key from 1Password. Bump expo.android.versionCode first
-pnpm run play release        # Upload that .aab to Internal testing, notes from docs/store-listing/release-notes/<versionCode>.txt; also play status. Needs GOOGLE_PLAY_SERVICE_ACCOUNT_JSON in teresa-release-mobile
+pnpm run build:android:release  # Google Play upload bundle (.aab) in apps/mobile/build/, signed with the upload key from 1Password. Bump expo.version and expo.android.versionCode in app.json first
+pnpm run play release        # Upload that .aab to Internal testing, notes from docs/store-listing/release-notes/<versionCode>.txt; also play status. Google Play Developer API with the service account key in teresa-release-mobile (Google Cloud project `teresa-play`). Testers install from Google Play only, never by USB
 pnpm run test                # shared → backend → mobile
 pnpm run lint
 pnpm run type-check
