@@ -47,6 +47,7 @@
       "@prisma/engines",
       "esbuild",
       "prisma",
+      "react-native-libsodium",
       "unrs-resolver"
     ]
   },
