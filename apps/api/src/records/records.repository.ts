@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EncryptedRecord } from '@db';
-import type { WriteRecordDTO } from '@peta/shared';
+import type { WriteRecordDTO } from '@teresa/shared';
 import { PrismaDbService } from '../prisma-db/prisma-db.service';
 
 @Injectable()

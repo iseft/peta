@@ -6,7 +6,7 @@
     "@better-auth/expo": "1.7.29",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/ui": "~58.0.20",
-    "@peta/shared": "workspace:*",
+    "@teresa/shared": "workspace:*",
     "@tanstack/react-query": "^5.104.4",
     "better-auth": "1.7.29",
     "expo": "~58.0.14",

@@ -1,5 +1,5 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { healthStatusSchema } from '@peta/shared';
+import { healthStatusSchema } from '@teresa/shared';
 import { HealthService } from './health.service';
 
 describe('HealthService', () => {

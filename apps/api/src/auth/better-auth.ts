@@ -40,7 +40,7 @@ export function createAuth(prisma: PrismaClient, options: AuthOptions) {
       maxPasswordLength: 44,
     },
     disabledPaths: DISABLED_PATHS,
-    trustedOrigins: ['peta://'],
+    trustedOrigins: ['teresa://'],
     rateLimit: { enabled: true },
     plugins: [expo()],
   });

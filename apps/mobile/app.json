@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Peta",
-    "slug": "peta",
+    "name": "Teresa",
+    "slug": "teresa",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "peta",
+    "scheme": "teresa",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.iseft.peta"
+      "bundleIdentifier": "com.iseft.teresa"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.iseft.peta",
+      "package": "com.iseft.teresa",
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -46,7 +46,7 @@
         "expo-secure-store",
         {
           "configureAndroidBackup": true,
-          "faceIDPermission": "Unlock Peta with Face ID."
+          "faceIDPermission": "Unlock Teresa with Face ID."
         }
       ],
       "react-native-libsodium",

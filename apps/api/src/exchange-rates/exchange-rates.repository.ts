@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type ExchangeRate } from '@db';
-import { parseDateOnly } from '@peta/shared';
+import { parseDateOnly } from '@teresa/shared';
 import { PrismaDbService } from '../prisma-db/prisma-db.service';
 
 @Injectable()

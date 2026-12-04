@@ -3,7 +3,7 @@ import {
   vaultSchema,
   type RecoveryFinishDTO,
   type RegisterDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import {
@@ -18,6 +18,7 @@ import {
 
 import { api, setSessionExpiredHandler } from '@/api/client';
 import { authClient } from '@/auth/auth-client';
+import { APP_NAME } from '@/config';
 import {
   createRecoveryKey,
   createVault,
@@ -59,15 +60,15 @@ interface Session {
 
 export class SessionError extends Error {}
 
-const EMAIL_KEY = 'peta_email';
+const EMAIL_KEY = 'teresa_email';
 // The Data Key, readable only after a fingerprint or the device PIN.
-const DATA_KEY = 'peta_data_key';
+const DATA_KEY = 'teresa_data_key';
 // The email whose Recovery Key has not been confirmed as saved. Kept across
 // sign-out, so signing in again still asks.
-const RECOVERY_PENDING_KEY = 'peta_recovery_key_pending';
+const RECOVERY_PENDING_KEY = 'teresa_recovery_key_pending';
 const BIOMETRIC_OPTIONS: SecureStore.SecureStoreOptions = {
   requireAuthentication: true,
-  authenticationPrompt: 'Unlock Peta',
+  authenticationPrompt: `Unlock ${APP_NAME}`,
 };
 
 const SessionContext = createContext<Session | null>(null);

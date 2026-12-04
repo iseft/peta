@@ -10,7 +10,7 @@ import {
   type ProfileRecord,
   type RecordKind,
   type SubcategoryRecord,
-} from '@peta/shared';
+} from '@teresa/shared';
 
 import { decryptRecord } from '@/crypto/vault-crypto';
 

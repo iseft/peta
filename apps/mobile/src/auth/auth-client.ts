@@ -8,5 +8,5 @@ import { API_ORIGIN } from '@/config';
 export const authClient = createAuthClient({
   baseURL: API_ORIGIN,
   basePath: '/api/auth',
-  plugins: [expoClient({ scheme: 'peta', storagePrefix: 'peta', storage: SecureStore })],
+  plugins: [expoClient({ scheme: 'teresa', storagePrefix: 'teresa', storage: SecureStore })],
 });

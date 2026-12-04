@@ -1,6 +1,6 @@
 // Signs release builds with the Google Play upload key when
 // scripts/build-android-release.sh provides it through the environment
-// (vault peta-release-mobile). Without it, release builds stay signed with
+// (vault teresa-release-mobile). Without it, release builds stay signed with
 // the debug key, for local testing. Google Play re-signs with its own key.
 const { withAppBuildGradle } = require('expo/config-plugins');
 

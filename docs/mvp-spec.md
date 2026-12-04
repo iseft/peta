@@ -1,16 +1,16 @@
-# Peta MVP spec
+# Teresa MVP spec
 
-Peta (Personal Expense Tracking Application) compares a user's plan with what actually happens to their money, using Elizabeth Warren's 50/30/20 rule. Source requirements: `User_requirements_peta_v2.pptx` (slides 1–6; slide 7 is long-term). Vocabulary is in `GLOSSARY.md`, decisions in `docs/adr/`.
+Teresa (Track Expenses, Revenues, Earnings, Savings App) compares a user's plan with what actually happens to their money, using Elizabeth Warren's 50/30/20 rule. Source requirements: `User_requirements_teresa_v2.pptx` (slides 1–6; slide 7 is long-term). Vocabulary is in `GLOSSARY.md`, decisions in `docs/adr/`.
 
 ## Stack (mirrors language-learning-app-blocker)
 
 - pnpm workspace, Node 22, Husky, Conventional Commits.
-- For the operator and a few invited friends: distributed through Google Play's internal testing track (up to 100 testers, not public), with no marketing site or domain. The API serves the privacy and account-deletion pages Play asks for. The display name is one constant (`packages/shared/src/app.ts`), to be changed from "Peta" since "PETA" is a registered trademark.
+- For the operator and a few invited friends: distributed through Google Play's internal testing track (up to 100 testers, not public), with no marketing site or domain. The API serves the privacy and account-deletion pages Play asks for. The display name, Teresa, is one constant (`packages/shared/src/app.ts`).
 - End-to-end encrypted (ADR 0004): nobody but the user, the operator included, can read their data.
 - `apps/api` (package `backend`): NestJS 11, Prisma + PostgreSQL, Better Auth (email + password, invite-only sign-up), zod; module → controller → service → repository. Stores Encrypted Records and serves ECB exchange rates.
 - `apps/mobile` (package `mobile`): Expo + Expo Router, TanStack Query, libsodium. Decrypts records in memory and computes every view. Online-first (ADR 0001). Android first.
-- `packages/shared` (`@peta/shared`): zod schemas, record types, the Categories and the pure calculations (Monthly Budget, Budget Item edits, conversion).
-- Railway project (service `backend`, Postgres) as code in `.railway/railway.ts`; secrets in 1Password vault "PETA".
+- `packages/shared` (`@teresa/shared`): zod schemas, record types, the Categories and the pure calculations (Monthly Budget, Budget Item edits, conversion).
+- Railway project (service `backend`, Postgres) as code in `.railway/railway.ts`; secrets in 1Password vaults `teresa-*` (`deployment/railway/README.md`).
 - English only.
 
 ## Domain rules

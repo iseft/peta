@@ -7,7 +7,7 @@ import type {
   RegisterDTO,
   ReplaceRecoveryKeyDTO,
   VaultDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import type { Vault } from '@db';
 import { CredentialsClient } from '../auth/credentials.client';
 import { ConflictError } from '../common/exceptions/conflict-error';

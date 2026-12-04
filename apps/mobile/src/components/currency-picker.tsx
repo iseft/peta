@@ -1,4 +1,4 @@
-import { SUPPORTED_CURRENCIES, type SupportedCurrency } from '@peta/shared';
+import { SUPPORTED_CURRENCIES, type SupportedCurrency } from '@teresa/shared';
 
 import { ChoiceChips } from '@/components/choice-chips';
 

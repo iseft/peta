@@ -1,4 +1,4 @@
-import type { MonthlyBudgetDTO } from '@peta/shared';
+import type { MonthlyBudgetDTO } from '@teresa/shared';
 
 import type { Subcategory } from '@/vault/vault-data';
 import { useRouter } from 'expo-router';

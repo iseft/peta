@@ -1,6 +1,6 @@
 # Glossary
 
-Peta (Personal Expense Tracking Application): a personal budgeting app that compares what a user plans to spend with what they actually spend, using the 50/30/20 rule.
+Teresa (Track Expenses, Revenues, Earnings, Savings App): a personal budgeting app that compares what a user plans to spend with what they actually spend, using the 50/30/20 rule.
 
 ## Money
 
@@ -63,7 +63,7 @@ The user's income for the current year: actual income Transactions so far, plus 
 _Avoid:_ yearly salary, projected income
 
 **Opening Balance**
-The money a user already had on the day they started using Peta, from which Available Wealth is counted.
+The money a user already had on the day they started using Teresa, from which Available Wealth is counted.
 _Avoid:_ starting balance, initial funds
 
 **Available Wealth**

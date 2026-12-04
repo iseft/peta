@@ -50,7 +50,7 @@ const resolveAll = async (token, references) => {
   if (token) {
     const client = await createClient({
       auth: token,
-      integrationName: 'peta-railway',
+      integrationName: 'teresa-railway',
       integrationVersion: '1',
     });
     return client.secrets.resolveAll(references);
@@ -58,7 +58,7 @@ const resolveAll = async (token, references) => {
   try {
     const client = await createClient({
       auth: new DesktopAuth(DESKTOP_ACCOUNT),
-      integrationName: 'peta-local',
+      integrationName: 'teresa-local',
       integrationVersion: '1',
     });
     return await client.secrets.resolveAll(references);

@@ -10,7 +10,7 @@ import {
   recordsBatchSchema,
   type EncryptedRecordDTO,
   type RecordsBatchDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import { UserId } from '../auth/decorators/user-id.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { RecordsService } from './records.service';

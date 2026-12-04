@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { todayDateOnly, type ExchangeRatesDTO } from '@peta/shared';
+import { todayDateOnly, type ExchangeRatesDTO } from '@teresa/shared';
 import { EcbRatesClient } from './ecb-rates.client';
 import { ExchangeRatesRepository } from './exchange-rates.repository';
 

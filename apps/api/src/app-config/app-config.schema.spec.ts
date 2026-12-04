@@ -1,7 +1,7 @@
 import { appConfigSchema } from './app-config.schema';
 
 const requiredConfig = {
-  DATABASE_URL: 'postgresql://postgres:postgres@localhost:5435/peta',
+  DATABASE_URL: 'postgresql://postgres:postgres@localhost:5435/teresa',
   BETTER_AUTH_SECRET: 'x'.repeat(64),
   BETTER_AUTH_URL: 'http://localhost:3000',
 };

@@ -3,7 +3,7 @@ import {
   registerSchema,
   recoveryStartSchema,
   writeRecordSchema,
-} from '@peta/shared';
+} from '@teresa/shared';
 
 import { formatRecoveryKey, parseRecoveryKey } from './recovery-key-format';
 import {

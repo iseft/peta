@@ -15,7 +15,7 @@ import {
   type SupportedCurrency,
   type UpdateBudgetItemDTO,
   type WriteRecordDTO,
-} from '@peta/shared';
+} from '@teresa/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useMemo } from 'react';
